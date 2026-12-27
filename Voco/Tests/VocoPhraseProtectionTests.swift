@@ -31,6 +31,31 @@ struct VocoPhraseProtectionTests {
         }
     }
 
+    @Test func instrumentAndRepositoryAreIndependentWithinSameText() {
+        let service = VocoCanonicalizationService(contextPacks: [])
+        let aliases = VocoCanonicalizationService.wordReplacementTerms(from: [
+            WordReplacement(originalText: "吉他", replacementText: "GitHub")
+        ])
+        let pairs = [
+            ("我在 GitHub 看他彈吉他", "我在 GitHub 看他彈吉他"),
+            ("木吉他和電吉他", "木吉他和電吉他"),
+            ("把吉他放回去，再推送到吉他", "把吉他放回去，再推送到GitHub"),
+            ("練習吉他，記錄放在吉他 repo", "練習吉他，記錄放在GitHub repo"),
+            ("吉他譜在吉他 repo", "吉他譜在GitHub repo"),
+            ("彈 吉他 和練習曲", "彈 吉他 和練習曲"),
+            ("我的吉他資料夾裡都是樂譜。", "我的吉他資料夾裡都是樂譜。"),
+            ("吉他資料夾有專案。另一個資料夾有樂譜。", "GitHub資料夾有專案。另一個資料夾有樂譜。"),
+            ("我的吉他資料夾有專案", "我的GitHub資料夾有專案")
+        ]
+        for (text, expected) in pairs {
+            let result = service.normalize(
+                text, activeContextIDs: [], additionalTerms: aliases, contextHints: ["repo"],
+                correctionPolicy: .skipPostASRCorrectionModels
+            )
+            #expect(result.normalizedText == expected)
+        }
+    }
+
     @Test func explicitLongerAliasAndDifferentTargetStillWork() {
         let terms = VocoCanonicalizationService.wordReplacementTerms(from: [
             WordReplacement(originalText: "低一", replacementText: "記憶"),

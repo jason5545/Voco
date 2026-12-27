@@ -101,7 +101,9 @@ final class VocoRuntimeCorrectionModelService {
 
     private let artifactURL: URL
     private let eventLogURL: URL?
-    private let defaults: UserDefaults
+    // 明確注入時固定使用該套設定。共用服務不能持有上一個測試的暫存設定。
+    private let injectedDefaults: UserDefaults?
+    private var defaults: UserDefaults { injectedDefaults ?? .standard }
     private let logger = Logger(subsystem: AppIdentifiers.subsystem, category: "RuntimeCorrectionModel")
     private let watchQueue = DispatchQueue(label: "com.jasonchien.Voco.runtimeCorrectionModelWatcher")
     private var loadedArtifact: VocoRuntimeCorrectionArtifact?
@@ -128,11 +130,11 @@ final class VocoRuntimeCorrectionModelService {
     init(
         artifactURL: URL = VocoRuntimeCorrectionModelService.defaultArtifactURL,
         eventLogURL: URL? = VocoRuntimeCorrectionModelService.defaultEventLogURL,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults? = nil
     ) {
         self.artifactURL = artifactURL
         self.eventLogURL = eventLogURL
-        self.defaults = defaults
+        self.injectedDefaults = defaults
         self.status = VocoRuntimeCorrectionModelStatus(
             isAvailable: false,
             message: String(localized: "Runtime correction model not detected"),

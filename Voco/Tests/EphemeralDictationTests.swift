@@ -511,6 +511,29 @@ private final class EphemeralTestFixture {
 @Suite(.serialized)
 @MainActor
 struct EphemeralDictationTests {
+    @Test func correctionServicesFollowCurrentDefaultsUnlessInjected() throws {
+        let first = try ScopedDefaults()
+        first.set(true, forKey: VocoAutoApplyModelService.enabledKey)
+        first.set(false, forKey: VocoRuntimeCorrectionModelService.enabledKey)
+        let auto = VocoAutoApplyModelService()
+        let runtime = VocoRuntimeCorrectionModelService()
+        let pinned = UserDefaults.standard
+        let explicitAuto = VocoAutoApplyModelService(defaults: pinned)
+        let explicitRuntime = VocoRuntimeCorrectionModelService(defaults: pinned)
+        #expect(auto.isUserEnabled)
+        #expect(!runtime.isUserEnabled)
+        first.restore()
+
+        let second = try ScopedDefaults()
+        defer { second.restore() }
+        second.set(false, forKey: VocoAutoApplyModelService.enabledKey)
+        second.set(true, forKey: VocoRuntimeCorrectionModelService.enabledKey)
+        #expect(!auto.isUserEnabled)
+        #expect(runtime.isUserEnabled)
+        #expect(explicitAuto.isUserEnabled)
+        #expect(!explicitRuntime.isUserEnabled)
+    }
+
     @Test func signalMatcherRequiresT3BundleAndMarker() {
         let bundleIDs: Set<String> = ["com.jason5545.t3code.nightly"]
         let marked = VocoEphemeralAXContent(windowText: ["無痕對話 — test"])

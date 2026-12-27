@@ -409,7 +409,9 @@ final class VocoAutoApplyModelService: ObservableObject {
     @Published private(set) var status: VocoAutoApplyModelStatus
 
     private let modelURL: URL
-    private let defaults: UserDefaults
+    // 明確注入時固定使用該套設定。共用服務不能持有上一個測試的暫存設定。
+    private let injectedDefaults: UserDefaults?
+    private var defaults: UserDefaults { injectedDefaults ?? .standard }
     /// Word -> frequency lookup for `runtime.single-prefix-restart-collapse`; injectable for tests.
     private let wordFrequencyProvider: (String) -> Int
     private let workerSyncClient: VocoAutoApplyWorkerSyncClient
@@ -565,14 +567,14 @@ final class VocoAutoApplyModelService: ObservableObject {
 
     init(
         modelURL: URL = VocoAutoApplyModelService.defaultModelURL,
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults? = nil,
         workerSyncClient: VocoAutoApplyWorkerSyncClient = VocoAutoApplyWorkerSyncClient(),
         workerSyncKeyProvider: @escaping () -> String? = VocoAutoApplyModelService.defaultWorkerSyncKey,
         modelBackupRetention: Int = 3,
         wordFrequencyProvider: @escaping (String) -> Int = { VocoWordFrequencyLexicon.shared.frequency(of: $0) }
     ) {
         self.modelURL = modelURL
-        self.defaults = defaults
+        self.injectedDefaults = defaults
         self.wordFrequencyProvider = wordFrequencyProvider
         self.workerSyncClient = workerSyncClient
         self.workerSyncKeyProvider = workerSyncKeyProvider

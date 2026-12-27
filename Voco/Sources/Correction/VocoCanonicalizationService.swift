@@ -663,8 +663,18 @@ final class VocoCanonicalizationService {
             return left.hasSuffix("單") || left.hasSuffix("就") ||
                 right.first.map { "選戰剔".contains($0) } == true
         case ("吉他", "github"):
-            return left.hasSuffix("彈") || left.hasSuffix("電") || left.hasSuffix("木") ||
-                right.hasPrefix("拿出來") || right.hasPrefix("手")
+            // 只檢查此處的樂器用法，保留同句另一個儲存庫名稱。
+            let before = left.suffix(8).trimmingCharacters(in: .whitespaces)
+            let after = right.prefix(18).prefix { !"，,。！？!?、；;\n\r".contains($0) }
+                .trimmingCharacters(in: .whitespaces)
+            if ["彈", "彈奏", "練", "練習", "電", "木", "一把", "古典", "民謠"].contains(where: before.hasSuffix) ||
+                ["拿出來", "手", "譜", "弦", "和弦", "曲", "演奏"].contains(where: after.hasPrefix) {
+                return true
+            }
+            if before.hasSuffix("把") && (after.hasPrefix("放回") || after.hasPrefix("收起")) {
+                return true
+            }
+            return after.hasPrefix("資料夾") && after.contains("樂譜")
         case ("綠色", "代辦清單"):
             return left.hasSuffix("檢查")
         default:
