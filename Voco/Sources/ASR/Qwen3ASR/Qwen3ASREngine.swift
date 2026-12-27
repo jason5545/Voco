@@ -252,19 +252,18 @@ actor Qwen3ASREngine {
         }
 
         let originalUsesAudioAdapter = loadedUsesAudioAdapter
-        try model.reloadAudioAdapter(descriptor: descriptor, from: loadedModelDirectory)
-        adapterMetadata = model.adapterMetadata
-        loadedUsesAudioAdapter = true
-        loadedAdapterFingerprint = nil
-        hasCompletedWarmup = false
-        let specialistMetadata = adapterMetadata
-
+        let originalMetadata = adapterMetadata
         defer {
             do {
                 if originalUsesAudioAdapter {
                     try model.reloadAudioAdapter(from: loadedModelDirectory)
                 } else {
                     try model.reloadAudioEncoderBaseOnly(from: loadedModelDirectory)
+                }
+                guard !originalUsesAudioAdapter ||
+                    (model.adapterMetadata.adapterApplied == originalMetadata.adapterApplied &&
+                     model.adapterMetadata.adapterSHA256 == originalMetadata.adapterSHA256) else {
+                    throw Qwen3ASREngineError.specialistUnavailable("primaryAdapterMismatch")
                 }
                 adapterMetadata = model.adapterMetadata
                 loadedUsesAudioAdapter = originalUsesAudioAdapter
@@ -273,18 +272,24 @@ actor Qwen3ASREngine {
                     : nil
                 hasCompletedWarmup = false
             } catch {
-                adapterMetadata = model.adapterMetadata
-                loadedUsesAudioAdapter = model.adapterMetadata.adapterApplied
-                loadedAdapterFingerprint = loadedUsesAudioAdapter
-                    ? Qwen3ASRAudioAdapterLoader.fingerprint(in: loadedModelDirectory)
-                    : nil
-                hasCompletedWarmup = false
+                // 無法恢復主權重時，不能讓下一句沿用專用權重。
+                unloadModel()
                 Self.logger.error(
                     "Failed to restore primary Qwen3-ASR adapter after specialist \(specialistID) for \(loadedModelId): \(error.localizedDescription, privacy: .public)"
                 )
             }
         }
 
+        try model.reloadAudioAdapter(descriptor: descriptor, from: loadedModelDirectory)
+        adapterMetadata = model.adapterMetadata
+        loadedUsesAudioAdapter = true
+        loadedAdapterFingerprint = nil
+        hasCompletedWarmup = false
+        let specialistMetadata = adapterMetadata
+
+        guard specialistMetadata.adapterApplied, specialistMetadata.adapterLoaded else {
+            throw Qwen3ASREngineError.specialistUnavailable("specialistNotApplied")
+        }
         let result = try transcribe(samples: samples, language: language, prompt: prompt)
         return (result, specialistMetadata)
     }

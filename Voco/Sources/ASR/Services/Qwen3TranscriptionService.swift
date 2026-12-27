@@ -171,6 +171,13 @@ func readWAVSamples(from url: URL) throws -> [Float] {
 
 class Qwen3TranscriptionService: TranscriptionService {
     private let engine = Qwen3ASREngine()
+    private let modelDirectory: (String) -> URL
+    private(set) var lastConditionalPlan: Qwen3ConditionalAdapters?
+
+    init(modelDirectory: @escaping (String) -> URL = Qwen3ModelManager.modelDirectory(for:)) {
+        self.modelDirectory = modelDirectory
+    }
+
     private let logger = Logger(subsystem: AppIdentifiers.subsystem, category: "Qwen3TranscriptionService")
 
     /// Temporary language override for retry (e.g. "Japanese"). Takes priority over request context.
@@ -194,7 +201,7 @@ class Qwen3TranscriptionService: TranscriptionService {
 
     func prepareModel(_ model: Qwen3Model, usesAudioAdapter: Bool) async throws {
         try await engine.loadModel(
-            from: Qwen3ModelManager.modelDirectory(for: model.modelId),
+            from: modelDirectory(model.modelId),
             modelSize: model.modelSize,
             usesAudioAdapter: usesAudioAdapter
         )
@@ -221,6 +228,7 @@ class Qwen3TranscriptionService: TranscriptionService {
             throw Qwen3ServiceError.invalidModel
         }
         lastSpecialistRoutingMetadata = nil
+        lastConditionalPlan = nil
 
         try await prepareModel(qwen3Model, usesAudioAdapter: context.usesQwen3AudioAdapter)
         self.lastAdapterMetadata = await engine.currentAdapterMetadata()
@@ -358,18 +366,78 @@ class Qwen3TranscriptionService: TranscriptionService {
             }
             self.lastAdapterMetadata = await engine.currentAdapterMetadata()
         }
+        // 既有專用辨識優先。匯入、歷史重轉和指定外語都不啟動個人第二遍。
+        var chosen = result.text
+        if !specialistTrigger.triggered, context.usesQwen3AudioAdapter,
+           ["", "auto", "chinese", "zh", "zh-tw", "zh-hant"].contains(selectedLanguage?.lowercased() ?? ""),
+           let plan = Qwen3ConditionalAdapters.load(in: modelDirectory(qwen3Model.modelId), primary: lastAdapterMetadata) {
+            lastConditionalPlan = plan
+            if let branch = plan.branch(for: result.text) {
+                chosen = await conditionalTranscript(
+                    baseline: result.text, plan: plan, branch: branch, audio: audioSamples,
+                    language: selectedLanguage, prompt: prompt
+                )
+            }
+        }
         self.lastAvgLogProb = result.avgLogProb
         self.lastDetectedLanguage = result.detectedLanguage
         self.lastUncertainWords = result.uncertainWords
         self.lastWordConfidences = result.wordConfidences
-        await MainActor.run {
+        await MainActor.run { [result] in
             ChinesePostProcessingService.shared.lastAvgLogProb = result.avgLogProb
             ChinesePostProcessingService.shared.lastUncertainWords = result.uncertainWords
             ChinesePostProcessingService.shared.lastWordConfidences = result.wordConfidences
         }
 
         logger.info("Qwen3-ASR transcription complete (avgLogProb: \(String(format: "%.3f", result.avgLogProb)), tokens: \(result.tokenCount), chars: \(result.text.count))")
-        return result.text
+        return chosen
+    }
+
+    private func conditionalTranscript(
+        baseline: String,
+        plan: Qwen3ConditionalAdapters,
+        branch: Qwen3ConditionalAdapters.Branch,
+        audio: [Float],
+        language: String?,
+        prompt: String?
+    ) async -> String {
+        let start = Date()
+        let trigger = Qwen3ASRSpecialistTriggerDecision(
+            triggered: true, reasons: ["confirmedContext"], requiredSurfaces: []
+        )
+        var candidate: String?
+        var metadata: Qwen3ASRAdapterMetadata?
+        var accepted: String?
+        var reason = "specialistUnavailable"
+        do {
+            let probe = try await engine.transcribeWithSpecialistAdapter(
+                samples: audio, language: language, prompt: prompt, specialistID: branch.specialistID
+            )
+            candidate = probe.result.text
+            metadata = probe.metadata
+            let restored = await engine.currentAdapterMetadata()
+            if !restored.adapterApplied || restored.adapterSHA256 != plan.baseline {
+                reason = "primaryRestoreFailed"
+            } else if !probe.metadata.adapterApplied || probe.metadata.adapterSHA256 != branch.sha256 {
+                reason = "specialistMismatch"
+            } else {
+                accepted = plan.merge(baseline, with: probe.result.text, branch: branch)
+                reason = accepted == nil ? "noApprovedDifference" : "localCandidate"
+            }
+        } catch {
+            logger.warning("Conditional ASR probe failed, keeping the first pass")
+        }
+        let chosen = accepted ?? baseline
+        lastSpecialistRoutingMetadata = Qwen3ASRSpecialistRoutingMetadata(
+            specialistID: branch.specialistID, baselineTranscript: baseline,
+            specialistTranscript: candidate, chosenTranscript: chosen, trigger: trigger,
+            selection: Qwen3ASRSpecialistSelectionDecision(
+                selectSpecialist: accepted != nil, reason: reason, editDistance: nil, editBudget: nil,
+                residualEditDistance: nil, residualEditBudget: nil
+            ), specialistAdapter: metadata
+        )
+        logger.info("Conditional ASR decision=\(reason, privacy: .public) seconds=\(Date().timeIntervalSince(start), privacy: .public)")
+        return chosen
     }
 
     private func readAudioSamples(from url: URL) throws -> [Float] {

@@ -428,3 +428,10 @@ Generated from the final stage-3 trial merge at `414d389b`. Every path below is 
 - 語音及編輯指令僅依詞庫與候選選擇之前的文字判斷。輸出層轉換出的文字不得觸發按鍵。
 - 使用原有共用服務載入 Qwen3，由引擎自行預熱。不要用雙聲道提示音進行單聲道辨識。其他引擎仍走原本的預熱方式。
 - 回歸涵蓋 TraditionalOutputTests、EphemeralDictationTests、ModelPrewarmServiceTests 與規則相關測試。內建詞彙的單元測試隔離本機規則，正式載入與整合測試仍保留規則。
+
+### 2026/12/27 Qwen3 按語境使用專用權重
+
+- 個人設定只放在所選 Qwen3 模型目錄下的 `specialist-adapters/conditional-v1/manifest.json`。各分支的 `adapter_config.json` 和 `adapters.safetensors` 放在同層以分支 ID 命名的子目錄。個人清單、逐字稿、錄音及權重均不進公開版控。
+- 第一遍使用原本的主權重。既有韌體與支援專用辨識優先，另加的分支依清單順序選用。主版和專用版都要核對 SHA-256。只接受第二遍確實辨出的局部差異，出現其他用字變動、操作指令或辨識失敗就保留首遍。
+- `rawTranscript` 保存首遍，`qwen3SpecialistRoutingMetadata` 分開保存兩次結果、選擇原因與合併文字。輸出端保留原有 OpenCC 開關，核對整句後才套用確認過的異體字。停用聲音 adapter 的匯入和歷史重轉不啟用此功能。
+- 沒有個人清單時，沿用原本的辨識方式。原有 `adapters/` 和 `specialist-adapters/support-firmware-v1/` 各自獨立。切回主權重時若載入失敗，卸載該引擎，下一次重新載入。

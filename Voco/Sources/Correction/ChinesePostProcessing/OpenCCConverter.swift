@@ -10,6 +10,7 @@ class OpenCCConverter {
 
     private let converter: ChineseConverter
     private let scriptConverter: ChineseConverter
+    private let simplified = try! ChineseConverter(options: [.simplify])
 
     // 先切開會被相鄰詞誤併的副詞「只」和助詞「了」，保留量詞「一隻」及「了解」。
     private static let preservedCharacters = try! NSRegularExpression(
@@ -41,6 +42,14 @@ class OpenCCConverter {
     }
 
     // 已經是正體的片段不重套臺灣詞彙轉換，避免「文檔 → 文件 → 檔案」。
+    func traditionalScript(_ text: String) -> String {
+        convert(text, using: scriptConverter)
+    }
+
+    func scriptEquivalent(_ a: String, _ b: String) -> Bool {
+        simplified.convert(a) == simplified.convert(b)
+    }
+
     func convertIfNeeded(_ text: String) -> String {
         guard convert(text, using: scriptConverter) != text else { return text }
         return convert(text)

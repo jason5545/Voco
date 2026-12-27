@@ -19,6 +19,12 @@ final class VocoTranscriptionProcessor {
     private let shadowLogger: PhoneticShadowLogger
     let logger = Logger(subsystem: AppIdentifiers.subsystem, category: "TranscriptionPipeline")
     private let postProcessor = ChinesePostProcessingService.shared
+    private var conditionalPlan: Qwen3ConditionalAdapters?
+
+    private func approvedSpelling(_ text: String) -> String {
+        guard postProcessor.isEnabled, postProcessor.isOpenCCEnabled else { return text }
+        return conditionalPlan?.spelling(text) ?? text
+    }
 
     private var isEphemeral: Bool { dictationPrivacy?.isEphemeral ?? false }
 
@@ -64,9 +70,16 @@ final class VocoTranscriptionProcessor {
     ) async -> AfterASRResult {
         var text = rawText
         shadowRawASRText = rawText
+        conditionalPlan = nil
 
         if model.provider == .qwen3 {
-            let adapterMetadata = serviceRegistry.qwen3TranscriptionService.lastAdapterMetadata
+            let service = serviceRegistry.qwen3TranscriptionService
+            conditionalPlan = service.lastConditionalPlan
+            if conditionalPlan != nil, let routing = service.lastSpecialistRoutingMetadata,
+               routing.chosenTranscript == rawText {
+                shadowRawASRText = routing.baselineTranscript
+            }
+            let adapterMetadata = service.lastAdapterMetadata
             transcription.recordQwen3AdapterMetadata(adapterMetadata)
             transcription.recordQwen3SpecialistRoutingMetadata(
                 serviceRegistry.qwen3TranscriptionService.lastSpecialistRoutingMetadata
@@ -141,7 +154,11 @@ final class VocoTranscriptionProcessor {
         )
         shadowConfidenceAssessment = normalizedOutput.confidenceAssessment
         // 保護機制可能選回原文。正規化結果仍單獨記在 normalizedTranscript。
-        text = normalizedOutput.confidenceAssessment.selectedCandidate
+        text = approvedSpelling(normalizedOutput.confidenceAssessment.selectedCandidate)
+        if conditionalPlan != nil {
+            // 評估使用選定結果，原始紀錄則保留第一遍完整辨識。
+            transcription.rawTranscript = shadowRawASRText
+        }
 
         let modeMetadata = transcriptionConfiguration.metadata
         transcription.text = text
@@ -232,12 +249,12 @@ final class VocoTranscriptionProcessor {
                 capturedAppPID: capturedAppPID,
                 isEphemeral: isEphemeral
             )
-            preparedText = postProcessor.finalChineseOutput(preparedText)
+            preparedText = approvedSpelling(postProcessor.finalChineseOutput(preparedText))
             preparedText = ShortUtterancePunctuationCleaner.removeTerminalSentencePunctuation(from: preparedText)
             finalText = preparedText
             transcription.finalPastedText = preparedText
         } else {
-            finalText = text.map { postProcessor.finalChineseOutput($0) }
+            finalText = text.map { approvedSpelling(postProcessor.finalChineseOutput($0)) }
         }
 
         if !isEphemeral {
