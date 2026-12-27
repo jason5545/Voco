@@ -881,7 +881,7 @@ struct VoiceInkTests {
     }
 
     @Test func canonicalizationNormalizesVocoDevelopmentTerms() async throws {
-        let service = VocoCanonicalizationService()
+        let service = VocoCanonicalizationService(autoApplyModelService: disabledAutoApplyModelService())
 
         #expect(service.normalize("我現在用 voice ink 的 fork 做 voco").normalizedText == "我現在用 VoiceInk 的 fork 做 VOCO")
         #expect(service.normalize("我現在用 qwen three asr 的 mlx 版本").normalizedText == "我現在用 Qwen3-ASR 的 MLX 版本")
@@ -1059,7 +1059,7 @@ struct VoiceInkTests {
     }
 
     @Test func canonicalizationTreatsVocalAsContextRequiredVocoAlias() async throws {
-        let service = VocoCanonicalizationService()
+        let service = VocoCanonicalizationService(autoApplyModelService: disabledAutoApplyModelService())
 
         let neutral = service.normalize("this vocal range is wide")
         #expect(neutral.normalizedText == "this vocal range is wide")
@@ -1394,7 +1394,7 @@ struct VoiceInkTests {
     }
 
     @Test func confidenceGateKeepsCleanCanonicalizationOnDirectRoute() async throws {
-        let result = VocoCanonicalizationService().normalize("我現在用 voice ink 的 fork 做 voco")
+        let result = VocoCanonicalizationService(autoApplyModelService: disabledAutoApplyModelService()).normalize("我現在用 voice ink 的 fork 做 voco")
         let assessment = VocoConfidenceGateService().assess(normalizationResult: result, rawTranscript: result.originalText)
 
         #expect(assessment.route == .directInsertion)
@@ -1520,7 +1520,7 @@ struct VoiceInkTests {
     }
 
     @Test func hypothesisManagerKeepsRawASRAsTraceableCandidate() async throws {
-        let result = VocoCanonicalizationService().normalize("我現在用 voice ink 的 fork 做 voco")
+        let result = VocoCanonicalizationService(autoApplyModelService: disabledAutoApplyModelService()).normalize("我現在用 voice ink 的 fork 做 voco")
         let assessment = VocoConfidenceGateService().assess(
             normalizationResult: result,
             rawTranscript: "raw qwen transcript"
@@ -2491,8 +2491,8 @@ struct VoiceInkTests {
         #expect(metric.reviewTriggerCount == 2)
         #expect(metric.reviewTriggerIDs == ["low-confidence-score", "unresolved-suggestions"])
         #expect(metric.reviewTriggerSummaries == [
-            "Low score (Score 60% below 78%)",
-            "Needs choice (1 suggestion)",
+            String(localized: "Low score") + " (Score 60% below 78%)",
+            String(localized: "Needs choice") + " (1 suggestion)",
         ])
 
     }
@@ -3031,7 +3031,7 @@ struct VoiceInkTests {
         #expect(
             VocoReviewTriggerDisplayFormatter
                 .summaries(for: assessment.reviewTriggers)
-                .contains("Recent corrections (50% recent correction rate)")
+                .contains(String(localized: "Recent corrections") + " (50% recent correction rate)")
         )
         #expect(assessment.correctionRiskProfile == riskProfile)
         #expect(assessment.hypothesisDetails.first?.reasons.contains("recent-term-corrections") == true)

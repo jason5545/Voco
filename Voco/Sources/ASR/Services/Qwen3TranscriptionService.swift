@@ -192,6 +192,14 @@ class Qwen3TranscriptionService: TranscriptionService {
     private(set) var lastAdapterMetadata: Qwen3ASRAdapterMetadata = .unavailable
     private(set) var lastSpecialistRoutingMetadata: Qwen3ASRSpecialistRoutingMetadata?
 
+    func prepareModel(_ model: Qwen3Model, usesAudioAdapter: Bool) async throws {
+        try await engine.loadModel(
+            from: Qwen3ModelManager.modelDirectory(for: model.modelId),
+            modelSize: model.modelSize,
+            usesAudioAdapter: usesAudioAdapter
+        )
+    }
+
     func transcribe(
         audioURL: URL,
         model: any TranscriptionModel,
@@ -214,13 +222,7 @@ class Qwen3TranscriptionService: TranscriptionService {
         }
         lastSpecialistRoutingMetadata = nil
 
-        // Ensure model is loaded
-        let modelDir = Qwen3ModelManager.modelDirectory(for: qwen3Model.modelId)
-        try await engine.loadModel(
-            from: modelDir,
-            modelSize: qwen3Model.modelSize,
-            usesAudioAdapter: context.usesQwen3AudioAdapter
-        )
+        try await prepareModel(qwen3Model, usesAudioAdapter: context.usesQwen3AudioAdapter)
         self.lastAdapterMetadata = await engine.currentAdapterMetadata()
 
         // Read audio samples from WAV file

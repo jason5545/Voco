@@ -369,12 +369,18 @@ class ChinesePostProcessingService: ObservableObject {
     }
     #endif
 
+    /// 後續候選、增強與插入都可能帶回簡體。只檢查字形，不重跑詞庫、標點或指令。
+    func finalChineseOutput(_ text: String) -> String {
+        guard isEnabled, isOpenCCEnabled, !text.isEmpty else { return text }
+        return openCCConvertSkippingJapanese(text, finalOutput: true)
+    }
+
     // MARK: - Private Helpers
 
     /// OpenCC 轉換，自動跳過含假名的日文段落
     /// 將文字分為 CJK 段（漢字+假名）和非 CJK 段（標點、空格、ASCII），
     /// 只對不含假名的 CJK 段執行 OpenCC。
-    private func openCCConvertSkippingJapanese(_ text: String) -> String {
+    private func openCCConvertSkippingJapanese(_ text: String, finalOutput: Bool = false) -> String {
         var segments: [(text: String, isCJKRun: Bool, hasKana: Bool)] = []
         var currentRun = ""
         var inCJKRun = false
@@ -409,13 +415,13 @@ class ChinesePostProcessingService: ObservableObject {
         }
 
         // 無假名 → 整段 OpenCC（最常見路徑，避免不必要的分段開銷）
-        if !segments.contains(where: { $0.hasKana }) {
+        if !finalOutput && !segments.contains(where: { $0.hasKana }) {
             return openCCConverter.convert(text)
         }
 
         return segments.map { seg in
             if seg.isCJKRun && !seg.hasKana {
-                return openCCConverter.convert(seg.text)
+                return finalOutput ? openCCConverter.convertIfNeeded(seg.text) : openCCConverter.convert(seg.text)
             }
             return seg.text
         }.joined()

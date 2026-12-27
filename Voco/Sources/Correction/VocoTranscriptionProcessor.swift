@@ -129,6 +129,7 @@ final class VocoTranscriptionProcessor {
             punctuationMode: formattingConfiguration.punctuationCleanupMode,
             shouldLowercase: formattingConfiguration.lowercaseTranscription
         )
+        let voiceCommand = VoiceCommandService.shared.detectCommand(in: cleanedText)
         let normalizedOutput = VocoCanonicalizationPipeline.normalizeWithAssessment(
             cleanedText,
             rawTranscript: rawText,
@@ -153,6 +154,7 @@ final class VocoTranscriptionProcessor {
         if let editModeSelection {
             let handled = await handleEditMode(
                 text: text,
+                commandText: cleanedText,
                 selection: editModeSelection,
                 transcription: transcription,
                 enhancementService: enhancementService,
@@ -167,15 +169,16 @@ final class VocoTranscriptionProcessor {
             }
         }
 
-        if let command = VoiceCommandService.shared.detectCommand(in: text) {
+        if let command = voiceCommand {
             // Ephemeral only skips persistence; the command itself is just local key events.
             if !isEphemeral {
                 transcription.transcriptionStatus = TranscriptionStatus.completed.rawValue
                 try? modelContext.save()
                 NotificationCenter.default.post(name: .transcriptionCompleted, object: transcription)
             }
+            let execute = Self.executeVoiceCommand
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                Self.executeVoiceCommand(command)
+                execute(command)
             }
             await onDismiss()
             return .stop
@@ -193,14 +196,15 @@ final class VocoTranscriptionProcessor {
         originalText: String,
         transcription: Transcription
     ) async -> String {
-        guard let enhancementService else { return enhancedText }
-        return await validateEnhancedText(
+        guard let enhancementService else { return postProcessor.finalChineseOutput(enhancedText) }
+        let accepted = await validateEnhancedText(
             enhancedText,
             originalText: originalText,
             enhancementService: enhancementService,
             postProcessor: postProcessor,
             transcription: transcription
         )
+        return postProcessor.finalChineseOutput(accepted)
     }
 
     func preDelivery(
@@ -212,7 +216,7 @@ final class VocoTranscriptionProcessor {
         isAssistantFollowUp: Bool,
         capturedAppPID: pid_t?
     ) async -> String? {
-        var finalText = text
+        let finalText: String?
         if transcription.transcriptionStatus == TranscriptionStatus.completed.rawValue,
            !isAssistantFollowUp,
            output.outputMode == .paste,
@@ -227,9 +231,12 @@ final class VocoTranscriptionProcessor {
                 capturedAppPID: capturedAppPID,
                 isEphemeral: isEphemeral
             )
+            preparedText = postProcessor.finalChineseOutput(preparedText)
             preparedText = ShortUtterancePunctuationCleaner.removeTerminalSentencePunctuation(from: preparedText)
             finalText = preparedText
             transcription.finalPastedText = preparedText
+        } else {
+            finalText = text.map { postProcessor.finalChineseOutput($0) }
         }
 
         if !isEphemeral {

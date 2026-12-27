@@ -5,6 +5,8 @@ import os
 
 @MainActor
 protocol ModelPrewarmTranscribing: AnyObject {
+    func prewarmQwen3(_ model: Qwen3Model) async throws
+
     func transcribe(
         audioURL: URL,
         model: any TranscriptionModel,
@@ -12,11 +14,18 @@ protocol ModelPrewarmTranscribing: AnyObject {
     ) async throws -> String
 }
 
-extension TranscriptionServiceRegistry: ModelPrewarmTranscribing {}
+extension TranscriptionServiceRegistry: ModelPrewarmTranscribing {
+    func prewarmQwen3(_ model: Qwen3Model) async throws {
+        guard let service = service(for: .qwen3) as? Qwen3TranscriptionService else {
+            throw Qwen3ServiceError.invalidModel
+        }
+        try await service.prepareModel(model, usesAudioAdapter: true)
+    }
+}
 
 @MainActor
 final class ModelPrewarmService: ObservableObject {
-    private let transcriptionModelManager: TranscriptionModelManager
+    private let resolveConfiguration: () -> TranscriptionRuntimeConfiguration?
     private let serviceRegistry: any ModelPrewarmTranscribing
     private let logger = Logger(subsystem: AppIdentifiers.subsystem, category: "ModelPrewarm")
     private let prewarmEnabledKey = "PrewarmModelOnWake"
@@ -41,9 +50,12 @@ final class ModelPrewarmService: ObservableObject {
         prewarmDelay: Duration = .seconds(3),
         userDefaults: UserDefaults = .standard,
         observeWorkspaceNotifications: Bool = true,
-        scheduleInitialPrewarm: Bool = true
+        scheduleInitialPrewarm: Bool = true,
+        resolveConfiguration: (() -> TranscriptionRuntimeConfiguration?)? = nil
     ) {
-        self.transcriptionModelManager = transcriptionModelManager
+        self.resolveConfiguration = resolveConfiguration ?? {
+            ModeRuntimeResolver.transcriptionConfiguration(transcriptionModelManager: transcriptionModelManager)
+        }
         self.serviceRegistry = serviceRegistry
         self.prewarmAudioURL = prewarmAudioURL
         self.prewarmDelay = prewarmDelay
@@ -135,23 +147,21 @@ final class ModelPrewarmService: ObservableObject {
     // MARK: - Core Prewarming Logic
 
     private func performPrewarm(trigger: String) async {
-        guard shouldPrewarm() else { return }
-
-        guard
-            let transcriptionConfiguration = ModeRuntimeResolver.transcriptionConfiguration(
-                transcriptionModelManager: transcriptionModelManager
-            )
-        else {
+        guard let transcriptionConfiguration = resolveConfiguration() else {
             logger.notice("No model selected, skipping prewarm")
             return
         }
         let currentModel = transcriptionConfiguration.model
+        guard shouldPrewarm(currentModel) else { return }
 
         logger.notice("Prewarming \(currentModel.displayName, privacy: .public) from \(trigger, privacy: .public)")
         let startTime = Date()
 
         do {
-            if currentModel.provider == .fluidAudio,
+            if let qwen = currentModel as? Qwen3Model {
+                // 引擎載入時已完成預熱。提示音為雙聲道，不能當作單聲道口述送進辨識器。
+                try await serviceRegistry.prewarmQwen3(qwen)
+            } else if currentModel.provider == .fluidAudio,
                 FluidAudioModelManager.isParakeetUnifiedModel(named: currentModel.name),
                 let registry = serviceRegistry as? TranscriptionServiceRegistry
             {
@@ -180,7 +190,7 @@ final class ModelPrewarmService: ObservableObject {
 
     // MARK: - Validation
 
-    private func shouldPrewarm() -> Bool {
+    private func shouldPrewarm(_ model: any TranscriptionModel) -> Bool {
         // Check if user has enabled prewarming
         let isEnabled = userDefaults.bool(forKey: prewarmEnabledKey)
         guard isEnabled else {
@@ -189,14 +199,6 @@ final class ModelPrewarmService: ObservableObject {
         }
 
         // Prewarm only local runtimes that benefit from retained preparation.
-        guard
-            let model = ModeRuntimeResolver.transcriptionConfiguration(
-                transcriptionModelManager: transcriptionModelManager
-            )?.model
-        else {
-            return false
-        }
-
         switch model.provider {
         case .whisper, .fluidAudio, .whisperMLX, .qwen3, .qwen3CoreML:
             return true
@@ -213,7 +215,7 @@ final class ModelPrewarmService: ObservableObject {
             logger.notice("Keep-alive disabled")
             return
         }
-        guard shouldPrewarm() else {
+        guard let model = resolveConfiguration()?.model, shouldPrewarm(model) else {
             keepAliveTask = nil
             return
         }

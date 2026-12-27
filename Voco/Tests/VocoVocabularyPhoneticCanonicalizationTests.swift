@@ -158,6 +158,10 @@ struct VocoVocabularyPhoneticCanonicalizationTests {
                 rulesURL: root
                     .appendingPathComponent("PhoneticCorrections", isDirectory: true)
                     .appendingPathComponent("phonetic-correction-rules.json")
+            ),
+            // 這組只測匯入詞彙，避免本機 Rime 學習紀錄代替受測的拼音修正。
+            rimeHomophoneService: VocoRimeHomophoneService(
+                dataURL: root.appendingPathComponent("missing-rime-homophones.json")
             )
         )
     }

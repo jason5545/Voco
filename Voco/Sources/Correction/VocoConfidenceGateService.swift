@@ -6,17 +6,20 @@ final class VocoConfidenceGateService {
     func assess(
         normalizationResult: VocoNormalizationResult,
         rawTranscript: String? = nil,
-        correctionRiskProfile: VocoCorrectionRiskProfile? = nil
+        correctionRiskProfile: VocoCorrectionRiskProfile? = nil,
+        prepareRawFallback: (String) -> String = { $0 }
     ) -> VocoConfidenceAssessment {
         var score = 1.0
         var reasons: [String] = []
         let protectedTermGuarded = hasAutoApplyProtectedTermGuard(normalizationResult.suggestions)
-        let selectedCandidate = selectedCandidate(
+        let candidate = selectedCandidate(
             normalizationResult: normalizationResult,
             rawTranscript: rawTranscript,
             protectedTermGuarded: protectedTermGuarded
         )
 
+        // 原始辨識仍用於差異分析與歷史證據，只有保護機制選回的輸出需要轉換。
+        let selectedCandidate = protectedTermGuarded ? prepareRawFallback(candidate) : candidate
         let replacementCount = normalizationResult.replacements.count
         let suggestionCount = normalizationResult.suggestions.count
         let affectedTermIDs = termIDs(from: normalizationResult)

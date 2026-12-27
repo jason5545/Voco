@@ -9,6 +9,12 @@ class OpenCCConverter {
     static let shared = OpenCCConverter()
 
     private let converter: ChineseConverter
+    private let scriptConverter: ChineseConverter
+
+    // 先切開會被相鄰詞誤併的副詞「只」和助詞「了」，保留量詞「一隻」及「了解」。
+    private static let preservedCharacters = try! NSRegularExpression(
+        pattern: #"(?<![0-9一二三四五六七八九十百千兩两每幾几某哪])只(?=[有能])|(?<=[說说]明)了(?!解)"#
+    )
 
     /// Supplementary phrase mappings not covered by OpenCC s2twp dictionaries
     private static let supplementaryMappings: [(String, String)] = [
@@ -31,11 +37,34 @@ class OpenCCConverter {
 
     private init() {
         converter = try! ChineseConverter(options: [.traditionalize, .twStandard, .twIdiom])
+        scriptConverter = try! ChineseConverter(options: [.traditionalize, .twStandard])
+    }
+
+    // 已經是正體的片段不重套臺灣詞彙轉換，避免「文檔 → 文件 → 檔案」。
+    func convertIfNeeded(_ text: String) -> String {
+        guard convert(text, using: scriptConverter) != text else { return text }
+        return convert(text)
+    }
+
+    private func convert(_ text: String, using converter: ChineseConverter) -> String {
+        let matches = Self.preservedCharacters.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        guard !matches.isEmpty else { return converter.convert(text) }
+
+        var start = text.startIndex
+        var result = ""
+        for match in matches {
+            guard let range = Range(match.range, in: text) else { continue }
+            result += converter.convert(String(text[start..<range.lowerBound]))
+            result += text[range]
+            start = range.upperBound
+        }
+        result += converter.convert(String(text[start...]))
+        return result
     }
 
     /// Convert Simplified Chinese to Traditional Chinese (Taiwan with phrases)
     func convert(_ text: String) -> String {
-        var result = converter.convert(text)
+        var result = convert(text, using: converter)
 
         for (from, to) in Self.supplementaryMappings {
             result = result.replacingOccurrences(of: from, with: to)

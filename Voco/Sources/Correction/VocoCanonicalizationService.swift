@@ -965,6 +965,23 @@ extension VocoCanonicalizationService {
                     requiresContextForAutoReplace: true
                 ),
                 VocoCanonicalTerm(
+                    id: "tool.opencc",
+                    canonical: "OpenCC",
+                    aliases: ["Open CC"],
+                    type: "product",
+                    contexts: ["字形", "繁簡", "正體", "簡體", "轉換", "有 Open CC", "用 Open CC"],
+                    caseSensitive: true,
+                    autoReplaceThreshold: 0.95,
+                    requiresContextForAutoReplace: true
+                ),
+                VocoCanonicalTerm(
+                    id: "title.heaven-burns-red",
+                    canonical: "《緋染天空》",
+                    aliases: ["《飛染天空》"],
+                    type: "title",
+                    autoReplaceThreshold: 0.95
+                ),
+                VocoCanonicalTerm(
                     id: "model.qwen3-asr",
                     canonical: "Qwen3-ASR",
                     aliases: ["Qwen ASR", "Qwen3 ASR", "qwen asr", "Q one three ASR", "Qwen three ASR", "qwen three asr"],

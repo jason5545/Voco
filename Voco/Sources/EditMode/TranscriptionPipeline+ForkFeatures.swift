@@ -11,6 +11,7 @@ extension VocoTranscriptionProcessor {
     /// Returns true if edit mode was handled (caller should return early), false otherwise.
     func handleEditMode(
         text: String,
+        commandText: String,
         selection: EditModeSelectionSnapshot,
         transcription: Transcription,
         enhancementService: AIEnhancementService?,
@@ -22,8 +23,8 @@ extension VocoTranscriptionProcessor {
     ) async -> Bool {
         let selectedText = selection.text
 
-        // 1. Direct edit commands (no LLM needed)
-        if let editCommand = VoiceCommandService.shared.detectEditModeCommand(in: text) {
+        // 只有詞庫與候選選擇前的指令才可執行，避免替換或字形轉換誤觸刪除。
+        if let editCommand = VoiceCommandService.shared.detectEditModeCommand(in: commandText) {
             guard await editModeSelectionIsStillActive(selection) else {
                 await cancelEditModeDelivery(
                     transcription: transcription,

@@ -231,7 +231,9 @@ class AudioTranscriptionManager: ObservableObject {
                         text,
                         configuration: enhancementConfiguration
                     )
-                    let styleGuard = styleGuardedEnhancedText(enhancementResult.text)
+                    let styleGuard = styleGuardedEnhancedText(
+                        ChinesePostProcessingService.shared.finalChineseOutput(enhancementResult.text)
+                    )
                     transcription = Transcription(
                         text: text,
                         duration: duration,

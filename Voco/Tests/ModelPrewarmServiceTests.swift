@@ -4,13 +4,25 @@ import Testing
 
 @MainActor
 struct ModelPrewarmServiceTests {
+    @Test func qwenPrewarmsWithoutTranscribingTheNotificationSound() async throws {
+        let fixture = try PrewarmTestFixture()
+        let model = try #require(TranscriptionModelRegistry.models.compactMap { $0 as? Qwen3Model }
+            .first(where: { $0.name == "qwen3-asr-1.7b-8bit" }))
+        fixture.transcriptionModelManager.currentTranscriptionModel = model
+        let service = fixture.makeService(prewarmDelay: .zero)
+        service.schedulePrewarm(trigger: "test")
+        try await fixture.transcriber.waitForPrewarm()
+        #expect(fixture.transcriber.warmedModel == model.name)
+        #expect(fixture.transcriber.transcribeCallCount == 0)
+    }
+
     @Test func reschedulingWakePrewarmCoalescesToOneRun() async throws {
         let fixture = try PrewarmTestFixture()
         let service = fixture.makeService(prewarmDelay: .milliseconds(80))
 
         service.schedulePrewarm(trigger: "first")
         service.schedulePrewarm(trigger: "second")
-        try await fixture.transcriber.waitForTranscribeCallCount(1)
+        try await fixture.transcriber.waitForPrewarm()
         try await Task.sleep(for: .milliseconds(120))
 
         #expect(fixture.transcriber.transcribeCallCount == 1)
@@ -78,7 +90,14 @@ private final class PrewarmTestFixture {
             prewarmDelay: prewarmDelay,
             userDefaults: userDefaults,
             observeWorkspaceNotifications: false,
-            scheduleInitialPrewarm: false
+            scheduleInitialPrewarm: false,
+            resolveConfiguration: { [transcriptionModelManager] in
+                guard let model = transcriptionModelManager.currentTranscriptionModel else { return nil }
+                let mode = ModeConfig(name: "Test", isAIEnhancementEnabled: false,
+                                      selectedTranscriptionModelName: model.name)
+                return TranscriptionRuntimeConfiguration(mode: mode, model: model,
+                                                         language: "auto", isRealtimeEnabled: false)
+            }
         )
     }
 }
@@ -86,6 +105,12 @@ private final class PrewarmTestFixture {
 @MainActor
 private final class FakePrewarmTranscriber: ModelPrewarmTranscribing {
     private(set) var transcribeCallCount = 0
+    private(set) var warmedModel: String?
+
+    func prewarmQwen3(_ model: Qwen3Model) async throws {
+        warmedModel = model.name
+    }
+
     private let transcribeDuration: Duration?
 
     init(transcribeDuration: Duration?) {
@@ -106,11 +131,11 @@ private final class FakePrewarmTranscriber: ModelPrewarmTranscribing {
         return ""
     }
 
-    func waitForTranscribeCallCount(_ expectedCount: Int, timeout: Duration = .seconds(2)) async throws {
+    func waitForPrewarm(timeout: Duration = .seconds(2)) async throws {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: timeout)
 
-        while transcribeCallCount < expectedCount && clock.now < deadline {
+        while transcribeCallCount == 0 && warmedModel == nil && clock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
     }

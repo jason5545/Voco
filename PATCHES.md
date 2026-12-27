@@ -415,3 +415,10 @@ Generated from the final stage-3 trial merge at `414d389b`. Every path below is 
 - `UD` `VoiceInk/WindowManager.swift`
 - `UD` `VoiceInkTests/VoiceInkTests.swift`
 - `UU` `appcast.xml`
+
+### 2026/12/27 中文輸出與 Qwen3 預熱
+
+- 啟用中文後處理及 OpenCC 時，正規化、受保護詞回退、增強及送出前的中文都要核對字形。原始辨識仍保存在 rawTranscript。保留夾有假名的日文片段，避免重複套用臺灣詞彙轉換。
+- 語音及編輯指令僅依詞庫與候選選擇之前的文字判斷。輸出層轉換出的文字不得觸發按鍵。
+- 使用原有共用服務載入 Qwen3，由引擎自行預熱。不要用雙聲道提示音進行單聲道辨識。其他引擎仍走原本的預熱方式。
+- 回歸涵蓋 TraditionalOutputTests、EphemeralDictationTests、ModelPrewarmServiceTests 與規則相關測試。內建詞彙的單元測試隔離本機規則，正式載入與整合測試仍保留規則。

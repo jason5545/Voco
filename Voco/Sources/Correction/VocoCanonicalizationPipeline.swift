@@ -48,7 +48,7 @@ enum VocoCanonicalizationPipeline {
             ),
             correctionPolicy: correctionPolicy
         )
-        let result = removingShortTerminalPunctuation(from: rawResult)
+        let result = finalizingOutput(rawResult)
         let assessment = confidenceAssessment(
             for: result,
             rawTranscript: rawTranscript,
@@ -67,8 +67,9 @@ enum VocoCanonicalizationPipeline {
         return (result, assessment)
     }
 
-    private static func removingShortTerminalPunctuation(from result: VocoNormalizationResult) -> VocoNormalizationResult {
-        let cleanedText = ShortUtterancePunctuationCleaner.removeTerminalSentencePunctuation(from: result.normalizedText)
+    private static func finalizingOutput(_ result: VocoNormalizationResult) -> VocoNormalizationResult {
+        let output = ChinesePostProcessingService.shared.finalChineseOutput(result.normalizedText)
+        let cleanedText = ShortUtterancePunctuationCleaner.removeTerminalSentencePunctuation(from: output)
         guard cleanedText != result.normalizedText else { return result }
         return VocoNormalizationResult(
             originalText: result.originalText,
@@ -105,7 +106,8 @@ enum VocoCanonicalizationPipeline {
         return VocoConfidenceGateService.shared.assess(
             normalizationResult: normalizationResult,
             rawTranscript: rawTranscript,
-            correctionRiskProfile: riskProfile
+            correctionRiskProfile: riskProfile,
+            prepareRawFallback: { ChinesePostProcessingService.shared.finalChineseOutput($0) }
         )
     }
 

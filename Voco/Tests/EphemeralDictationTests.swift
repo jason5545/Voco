@@ -855,3 +855,77 @@ struct EphemeralDictationTests {
         #expect(!latest.contains(marker))
     }
 }
+
+extension EphemeralDictationTests {
+    @Test func convertsLateChineseBeforeDeliveryWithoutReplacingRawEvidence() async throws {
+        let fixture = try EphemeralTestFixture(chinesePostProcessingEnabled: true)
+        defer { fixture.tearDown() }
+        let processor = VocoTranscriptionProcessor(
+            modelContext: fixture.modelContext, serviceRegistry: fixture.registry,
+            enhancementService: nil, shadowLogger: fixture.shadowLogger
+        )
+        let (row, url) = try fixture.insertLegacySession()
+        let raw = "请检查这个软件的设置"
+        row.rawTranscript = raw
+        let output = OutputRuntimeConfiguration(mode: nil, outputMode: .paste, autoSendKey: .none, customCommand: nil)
+        let delivered = await processor.preDelivery(
+            text: raw, transcription: row, audioURL: url, model: fixture.model, output: output,
+            isAssistantFollowUp: false, capturedAppPID: nil
+        )
+        #expect(delivered == "請檢查這個軟體的設定")
+        #expect(row.finalPastedText == delivered)
+        #expect(row.rawTranscript == raw)
+    }
+
+    @Test func userDictionaryCannotReintroduceSimplifiedChinese() async throws {
+        let fixture = try EphemeralTestFixture(
+            transcriptionText: "请检查测试目标", chinesePostProcessingEnabled: true
+        )
+        defer { fixture.tearDown() }
+        fixture.modelContext.insert(WordReplacement(originalText: "測試目標", replacementText: "语音记录"))
+        try fixture.modelContext.save()
+        await fixture.completeDictation()
+        let row = try #require(fixture.modelContext.fetch(FetchDescriptor<Transcription>()).first)
+        #expect(row.rawTranscript == "请检查测试目标")
+        #expect(row.text == "請檢查語音記錄")
+        #expect(fixture.deliveryBox.records.first?.text == row.text)
+        #expect(row.finalPastedText == row.text)
+    }
+}
+
+extension EphemeralDictationTests {
+    @Test func simplifiedEnhancementAndNonPasteOutputAreConverted() async throws {
+        let fixture = try EphemeralTestFixture(chinesePostProcessingEnabled: true)
+        defer { fixture.tearDown() }
+        let processor = VocoTranscriptionProcessor(
+            modelContext: fixture.modelContext, serviceRegistry: fixture.registry,
+            enhancementService: nil, shadowLogger: fixture.shadowLogger
+        )
+        let (row, url) = try fixture.insertLegacySession()
+        let raw = "请更新语音记录"
+        let enhanced = await processor.postEnhancement(raw, originalText: "原文", transcription: row)
+        #expect(enhanced == "請更新語音記錄")
+        let output = OutputRuntimeConfiguration(mode: nil, outputMode: .customCommand, autoSendKey: .none, customCommand: nil)
+        let delivered = await processor.preDelivery(
+            text: raw, transcription: row, audioURL: url, model: fixture.model, output: output,
+            isAssistantFollowUp: false, capturedAppPID: nil
+        )
+        #expect(delivered == enhanced)
+        #expect(row.finalPastedText == nil)
+    }
+
+    @Test func convertedReplacementNeverTriggersDeleteAll() async throws {
+        let fixture = try EphemeralTestFixture(
+            transcriptionText: "测试指令", chinesePostProcessingEnabled: true
+        )
+        defer { fixture.tearDown() }
+        let oldCommand = VocoTranscriptionProcessor.executeVoiceCommand
+        VocoTranscriptionProcessor.executeVoiceCommand = { _ in Issue.record("詞庫輸出不應觸發操作指令") }
+        defer { VocoTranscriptionProcessor.executeVoiceCommand = oldCommand }
+        fixture.modelContext.insert(WordReplacement(originalText: "測試指令", replacementText: "全部删除"))
+        try fixture.modelContext.save()
+        await fixture.completeDictation()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(fixture.deliveryBox.records.first?.text == "全部刪除")
+    }
+}
