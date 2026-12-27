@@ -632,6 +632,25 @@ struct EphemeralDictationTests {
         #expect(row.finalPastedText == "correctedX")
     }
 
+    @Test func dictationAppliesDictionaryOnceAndDeliversSelectedCandidate() async throws {
+        let fixture = try EphemeralTestFixture(transcriptionText: "試著彈吉他和練習曲")
+        defer { fixture.tearDown() }
+        fixture.modelContext.insert(WordReplacement(originalText: "吉他", replacementText: "Github"))
+        fixture.modelContext.insert(WordReplacement(originalText: "練習曲", replacementText: "前奏曲"))
+        fixture.modelContext.insert(WordReplacement(originalText: "前奏曲", replacementText: "交響曲"))
+        try fixture.modelContext.save()
+
+        await fixture.completeDictation()
+
+        let row = try #require(fixture.modelContext.fetch(FetchDescriptor<Transcription>()).first)
+        #expect(row.rawTranscript == "試著彈吉他和練習曲")
+        #expect(row.selectedCandidate == "試著彈吉他和前奏曲")
+        #expect(row.text == row.selectedCandidate)
+        #expect(row.finalPastedText == row.selectedCandidate)
+        #expect(fixture.deliveryBox.records.first?.text == row.selectedCandidate)
+        #expect(row.canonicalizationReplacements.map(\.originalText) == ["練習曲"])
+    }
+
     @Test func normalDictationConvertsSimplifiedChineseToTraditional() async throws {
         let fixture = try EphemeralTestFixture(
             transcriptionText: "这个软件的设置在哪里",

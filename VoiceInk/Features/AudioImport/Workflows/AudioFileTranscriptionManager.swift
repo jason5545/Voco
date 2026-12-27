@@ -182,9 +182,8 @@ class AudioTranscriptionManager: ObservableObject {
                 punctuationMode: formattingConfiguration.punctuationCleanupMode,
                 shouldLowercase: formattingConfiguration.lowercaseTranscription
             )
-            let replacedText = WordReplacementService.shared.applyReplacements(to: cleanedText, using: modelContext)
             let normalizedOutput = VocoCanonicalizationPipeline.normalizeWithAssessment(
-                replacedText,
+                cleanedText,
                 rawTranscript: rawASRText,
                 model: currentModel,
                 modelContext: modelContext,

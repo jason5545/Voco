@@ -63,6 +63,25 @@ class RimeHomophoneMigrationTests(unittest.TestCase):
         self.assertEqual("ㄦ", layer.strip_tone("ㄦ˙"))
         self.assertEqual("ㄕ~", layer.strip_tone("ㄕ~"))
 
+    def test_keeps_contrast_at_the_matched_position_only(self):
+        engine = layer.Layer(
+            [("的確是", "de que4 shi4", 3)],
+            {"的": {"de": 100}, "卻": {"que4": 100}, "是": {"shi4": 100}},
+            {},
+        )
+        text, events = engine.apply("收到的卻是白色，這的卻是新品")
+        self.assertEqual("收到的卻是白色，這的確是新品", text)
+        self.assertEqual(1, len(events))
+
+    def test_preserves_instruction_at_sentence_end(self):
+        engine = layer.Layer(
+            [("我只是", "wo3 zhi3 shi4", 3)],
+            {"我": {"wo3": 100}, "指": {"zhi3": 100}, "示": {"shi4": 100}},
+            {},
+        )
+        self.assertEqual("等我指示", engine.apply("等我指示")[0])
+        self.assertEqual("等我指示。我只是想問", engine.apply("等我指示。我指示想問")[0])
+
     def test_toneless_layer_matches_zhuyin_readings(self):
         engine = layer.Layer(
             [("甲乙", "ㄘㄜˋ ㄕˋ", 3)],

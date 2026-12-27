@@ -157,8 +157,15 @@ class PunctuationConverter {
                         searchStart = range.upperBound
                     }
                 }
+            } else if key == "問號" {
+                // 「滿頭問號」等慣用語中的問號是名詞，同一句仍可口述標點。
+                let ranges = result.ranges(of: key)
+                for range in ranges.reversed() {
+                    let before = result[..<range.lowerBound]
+                    if before.hasSuffix("滿頭") || before.hasSuffix("一臉") { continue }
+                    result.replaceSubrange(range, with: value)
+                }
             } else {
-                // Pure CJK key → safe to replace directly
                 result = result.replacingOccurrences(of: key, with: value, options: .caseInsensitive)
             }
         }

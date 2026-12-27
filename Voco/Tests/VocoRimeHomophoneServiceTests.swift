@@ -10,6 +10,44 @@ struct VocoRimeHomophoneServiceTests {
         #expect(service.evaluate("這很專業。").outputText == "這很專業。")
     }
 
+    @Test func protectsContrastOnlyAtMatchingOffset() throws {
+        let service = VocoRimeHomophoneService(dataURL: try writeData(fixtureData()))
+        let result = service.evaluate("📦收到的卻是白色，這的卻是新品")
+        #expect(result.outputText == "📦收到的卻是白色，這的確是新品")
+        #expect(result.applied.count == 1)
+        #expect(result.applied.first?.range == (result.inputText as NSString).range(of: "的卻是", options: .backwards))
+    }
+
+    @Test func distinguishesFinalInstructionFromSentencePrefix() throws {
+        let service = VocoRimeHomophoneService(dataURL: try writeData(fixtureData()))
+        #expect(service.evaluate("等我指示").outputText == "等我指示")
+        #expect(service.evaluate("等我指示。我指示想問").outputText == "等我指示。我只是想問")
+    }
+
+    @Test func missingRequiredVocabularyCannotBeBypassedByHomophone() throws {
+        let phonetic = VocoPhoneticCorrectionService(
+            rulesURL: temporaryDirectory().appendingPathComponent("missing.json"),
+            seedRules: [VocoPhoneticCorrectionRule(
+                id: "test.page", sourcePhrases: ["粉絲專業"], targetText: "粉絲專頁"
+            )]
+        )
+        let canonicalizer = VocoCanonicalizationService(
+            contextPacks: [], autoApplyModelService: disabledAutoApplyModelService(),
+            runtimeCorrectionModelService: disabledRuntimeCorrectionModelService(),
+            phoneticCorrectionService: phonetic,
+            rimeHomophoneService: VocoRimeHomophoneService(dataURL: try writeData(fixtureData()))
+        )
+        let missing = canonicalizer.normalize("粉絲專業，這的卻是", activeContextIDs: [])
+        #expect(missing.normalizedText == "粉絲專業，這的確是")
+        #expect(missing.replacements.map(\.reason) == [VocoRimeHomophoneService.reason])
+        let allowed = canonicalizer.normalize(
+            "粉絲專業", activeContextIDs: [],
+            additionalTerms: VocoCanonicalizationService.vocabularyTerms(from: ["粉絲專頁"])
+        )
+        #expect(allowed.normalizedText == "粉絲專頁")
+        #expect(allowed.replacements.map(\.reason) == [VocoPhoneticCorrectionService.reason])
+    }
+
     @Test func missingDataFileLeavesTextUnchanged() throws {
         let directory = temporaryDirectory()
         let service = VocoRimeHomophoneService(dataURL: directory.appendingPathComponent("missing.json"))
@@ -73,6 +111,8 @@ struct VocoRimeHomophoneServiceTests {
 
     private func fixtureData(includeLearnedWords: Bool = true) -> VocoRimeHomophoneData {
         let syllables: [String: String] = [
+            "我": "wo3", "指": "zhi3", "只": "zhi3", "示": "shi4",
+            "的": "de", "卻": "que4", "確": "que4", "是": "shi4",
             "粉": "fen3", "絲": "si1", "專": "zhuan1", "業": "ye4", "頁": "ye4",
             "你": "ni3", "妳": "ni3", "愛": "ai4", "台": "tai2", "臺": "tai2",
             "灣": "wan1", "高": "gao1", "速": "su4", "公": "gong1", "路": "lu4"
@@ -86,6 +126,8 @@ struct VocoRimeHomophoneServiceTests {
             generatedAt: "synthetic-fixture",
             readingWeightMinimumPercent: 5,
             learnedWords: includeLearnedWords ? [
+                VocoRimeHomophoneLearnedWord(word: "我只是", syllables: ["wo3", "zhi3", "shi4"], commits: 3),
+                VocoRimeHomophoneLearnedWord(word: "的確是", syllables: ["de", "que4", "shi4"], commits: 3),
                 VocoRimeHomophoneLearnedWord(word: "粉絲專頁", syllables: ["fen3", "si1", "zhuan1", "ye4"], commits: 3),
                 VocoRimeHomophoneLearnedWord(word: "妳愛你", syllables: ["ni3", "ai4", "ni3"], commits: 3),
                 VocoRimeHomophoneLearnedWord(word: "臺灣高速公路", syllables: ["tai2", "wan1", "gao1", "su4", "gong1", "lu4"], commits: 3)

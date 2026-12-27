@@ -80,7 +80,8 @@ final class VocoRimeHomophoneService {
 
     func evaluate(
         _ text: String,
-        deferredSourcePatterns: [String]? = nil
+        deferredSourcePatterns: [String]? = nil,
+        blockedTargetsBySource: [String: Set<String>] = [:]
     ) -> VocoRimeHomophoneEvaluation {
         guard !text.isEmpty,
               let engine = loadedEngine()
@@ -89,7 +90,9 @@ final class VocoRimeHomophoneService {
         }
 
         let deferred = deferredSourcePatterns ?? engine.deferredSourcePatterns
-        let matches = engine.matches(in: text, deferredSourcePatterns: deferred)
+        let matches = engine.matches(
+            in: text, deferredSourcePatterns: deferred, blockedTargetsBySource: blockedTargetsBySource
+        )
         guard !matches.isEmpty else {
             return VocoRimeHomophoneEvaluation(inputText: text, outputText: text, applied: [])
         }
@@ -256,7 +259,9 @@ private struct VocoRimeHomophoneEngine {
         self.deferredSourcePatterns = data.deferredSourcePatterns
     }
 
-    func matches(in text: String, deferredSourcePatterns: [String]) -> [VocoRimeCandidate] {
+    func matches(
+        in text: String, deferredSourcePatterns: [String], blockedTargetsBySource: [String: Set<String>]
+    ) -> [VocoRimeCandidate] {
         let originalScalars = Array(text.unicodeScalars)
         let normalized = originalScalars.map { mapped(String($0), using: data.taiwanToOpenCC) }
         let textLength = normalized.count
@@ -310,7 +315,15 @@ private struct VocoRimeHomophoneEngine {
 
                         let targetTaiwan = mapped(target.word, using: data.openCCToTaiwan)
                         let sourceTaiwan = mapped(sourceOpenCC, using: data.openCCToTaiwan)
-                        guard sourceTaiwan != targetTaiwan,
+                        // 避免把動詞後面的「的」和轉折詞「卻」誤併成「的確」。
+                        if sourceTaiwan == "的卻是", targetTaiwan == "的確是",
+                           start > 0, normalized[start - 1] == "到" { continue }
+                        if sourceTaiwan == "我指示", targetTaiwan == "我只是",
+                           start + length == textLength || "。，！？、；：,.!?;:".contains(normalized[start + length]) {
+                            continue
+                        }
+                        guard blockedTargetsBySource[sourceTaiwan]?.contains(targetTaiwan) != true,
+                              sourceTaiwan != targetTaiwan,
                               targetTaiwan != textSubstring(text, range: nsRange)
                         else { continue }
                         candidates.append(

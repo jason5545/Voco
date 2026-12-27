@@ -139,6 +139,13 @@ class Layer:
             dedup.add((i, L, w))
             if to_tw(S) == to_tw(w):
                 continue
+            # 與 VocoRimeHomophoneService 同步，保留「得到的卻是」一類的轉折。
+            if i > 0 and T[i - 1] == "到" and to_tw(S) == "的卻是" and to_tw(w) == "的確是":
+                continue
+            if to_tw(S) == "我指示" and to_tw(w) == "我只是" and (
+                i + L == n or T[i + L] in "。，！？、；：,.!?;:"
+            ):
+                continue
             b = self.bucket[(L, key)]
             c = b.get(w, 0)
             if c < self.cfg["min_commits"]:

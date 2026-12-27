@@ -54,7 +54,7 @@ final class VocoCanonicalizationService {
         contextHints: [String] = [],
         correctionPolicy: VocoCanonicalizationCorrectionPolicy = .full
     ) -> VocoNormalizationResult {
-        guard !text.isEmpty else {
+        guard !text.isEmpty, VoiceCommandService.shared.detectCommand(in: text) == nil else {
             return VocoNormalizationResult(
                 originalText: text,
                 normalizedText: text,
@@ -157,7 +157,8 @@ final class VocoCanonicalizationService {
                 phoneticCorrection.outputText,
                 deferredSourcePatterns: correctionPolicy.usesAutoApplyModel
                     ? autoApplyModelService.contextRequiredSourcePatterns()
-                    : []
+                    : [],
+                blockedTargetsBySource: phoneticCorrection.blockedTargetsBySource
             )
         } else {
             rimeHomophoneCorrection = VocoRimeHomophoneEvaluation(
@@ -420,7 +421,8 @@ final class VocoCanonicalizationService {
                         continue
                     }
 
-                    if shouldSuppressAmbiguousWordReplacement(original: original, replacement: term.canonical, term: term) {
+                    if term.type == "word-replacement",
+                       Self.shouldPreservePhrase(in: text, range: match.range, original: original, replacement: term.canonical) {
                         continue
                     }
 
@@ -633,21 +635,41 @@ final class VocoCanonicalizationService {
         return false
     }
 
-    private func shouldSuppressAmbiguousWordReplacement(
-        original: String,
-        replacement: String,
-        term: VocoCanonicalTerm
+    // 只保護當下這個位置。其他位置的同一別名、合併詞條的其他別名仍可套用。
+    private static func shouldPreservePhrase(
+        in text: String, range: NSRange, original: String, replacement: String
     ) -> Bool {
-        guard term.type == "word-replacement" else { return false }
+        guard let span = Range(range, in: text) else { return true }
+        let left = text[..<span.lowerBound]
+        let right = text[span.upperBound...]
 
-        // Both words are common valid nouns. Recent retranscribe audits showed
-        // this pair being learned too broadly and corrupting QR-code poster text.
-        if ["圖案", "图案"].contains(original),
-           replacement == "專案" {
+        switch (original, replacement.lowercased()) {
+        case ("圖案", "專案"), ("图案", "專案"):
             return true
+        case ("低一", "記憶"):
+            return right.hasPrefix("點")
+        case ("智商", "諮商"):
+            return left.hasSuffix("實際") || left.hasSuffix("測量") || right.hasPrefix("測驗")
+        case ("出差", "阻塞"):
+            // 「看得出」與「差別」分屬兩個詞。
+            return right.hasPrefix("別")
+        case ("是第二", "steer"):
+            return right.first.map { "個次點項".contains($0) } == true
+        case ("掉嗎", "呼叫嗎？"):
+            return left.last.map { "關改換拿弄刪丟".contains($0) } == true
+        case ("裝載", "專案"):
+            return right.hasPrefix("方式")
+        case ("挑", "調整"):
+            return left.hasSuffix("單") || left.hasSuffix("就") ||
+                right.first.map { "選戰剔".contains($0) } == true
+        case ("吉他", "github"):
+            return left.hasSuffix("彈") || left.hasSuffix("電") || left.hasSuffix("木") ||
+                right.hasPrefix("拿出來") || right.hasPrefix("手")
+        case ("綠色", "代辦清單"):
+            return left.hasSuffix("檢查")
+        default:
+            return false
         }
-
-        return false
     }
 
     private func confidence(

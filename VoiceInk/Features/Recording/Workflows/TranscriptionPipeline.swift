@@ -175,8 +175,7 @@ class TranscriptionPipeline {
                 for: formattingConfiguration.mode ?? resolvedEnhancementConfiguration?.mode
                     ?? resolvedOutputConfiguration.mode ?? transcriptionConfiguration.mode
             )
-            text = WordReplacementService.shared.applyReplacements(to: text, using: modelContext)
-            transcription.text = text
+            // afterASR 已處理詞庫及候選。再套一次會覆蓋情境保護和已修正的文字。
             transcription.modeName = modeMetadata.name
             transcription.modeEmoji = modeMetadata.emoji
             finalText = text

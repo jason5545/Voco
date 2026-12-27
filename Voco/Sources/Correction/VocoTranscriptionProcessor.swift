@@ -139,9 +139,9 @@ final class VocoTranscriptionProcessor {
             appName: enhancementService?.cachedAppName,
             windowTitle: enhancementService?.cachedWindowTitle
         )
-        let normalizationResult = normalizedOutput.normalizationResult
         shadowConfidenceAssessment = normalizedOutput.confidenceAssessment
-        text = normalizationResult.normalizedText
+        // 保護機制可能選回原文。正規化結果仍單獨記在 normalizedTranscript。
+        text = normalizedOutput.confidenceAssessment.selectedCandidate
 
         let modeMetadata = transcriptionConfiguration.metadata
         transcription.text = text
@@ -169,6 +169,7 @@ final class VocoTranscriptionProcessor {
             }
         }
 
+        // 只有進入文字替換前已經是操作指令的輸入才能觸發按鍵。
         if let command = voiceCommand {
             // Ephemeral only skips persistence; the command itself is just local key events.
             if !isEphemeral {

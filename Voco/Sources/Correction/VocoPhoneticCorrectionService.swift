@@ -64,6 +64,7 @@ struct VocoPhoneticCorrectionEvaluation: Equatable {
     let inputText: String
     let outputText: String
     let applied: [VocoPhoneticCorrectionFire]
+    var blockedTargetsBySource: [String: Set<String>] = [:]
 
     var changed: Bool {
         inputText != outputText
@@ -98,20 +99,26 @@ final class VocoPhoneticCorrectionService {
         }
 
         let vocabulary = Set(vocabularyWords.map(normalizedKey))
-        let rules = loadedRules()
-            .filter(\.enabled)
-            .filter { rule in
-                !rule.targetText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                    (!rule.requiresTargetInVocabulary || vocabulary.contains(normalizedKey(rule.targetText)))
+        var blockedTargets: [String: Set<String>] = [:]
+        var rules: [VocoPhoneticCorrectionRule] = []
+        for rule in loadedRules() where rule.enabled {
+            let target = rule.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !target.isEmpty else { continue }
+            if rule.requiresTargetInVocabulary && !vocabulary.contains(normalizedKey(target)) {
+                // 後面的同音層也要遵守詞庫限制，只擋同一組來源與目標。
+                for source in normalizedSources(rule.sourcePhrases, target: target) {
+                    blockedTargets[source, default: []].insert(target)
+                }
+            } else {
+                rules.append(rule)
             }
-
-        guard !rules.isEmpty else {
-            return VocoPhoneticCorrectionEvaluation(inputText: text, outputText: text, applied: [])
         }
 
         let matches = nonOverlappingMatches(in: text, rules: rules)
-        let output = applying(matches, to: text)
-        return VocoPhoneticCorrectionEvaluation(inputText: text, outputText: output, applied: matches)
+        return VocoPhoneticCorrectionEvaluation(
+            inputText: text, outputText: applying(matches, to: text),
+            applied: matches, blockedTargetsBySource: blockedTargets
+        )
     }
 
     private func loadedRules() -> [VocoPhoneticCorrectionRule] {

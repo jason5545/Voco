@@ -281,6 +281,12 @@ On 2026-10-26 the dictionary was first fixed with SQLite, reverted to the CloudK
 
 `VocoCanonicalizationService.wordReplacementTerms` now drops only protected aliases instead of the whole merged row, so `轉錄, 裝載, 圖案→專案` keeps `裝載` and `圖案`. Upstream AutoLearn's merge in `WordReplacementStore` is unchanged because `VocoAutoLearnPolicy` keeps AutoLearn off.
 
+### Single dictionary pass (2026-12-26)
+
+Keep dictionary matching inside `VocoCanonicalizationPipeline`. In `TranscriptionPipeline`, deliver the result from `VocoTranscriptionProcessor.afterASR` without running the upstream replacement pass again. In `AudioFileTranscriptionManager` and `AudioFileTranscriptionService`, pass the cleaned input directly to canonicalization. The import and history paths still skip the post-ASR models. A second pass can rewrite a protected phrase or a correction that the context rules already resolved.
+
+The recording path stores the normalized and selected candidates separately. Only the pre-replacement command surface can trigger a key event. The paste step still enforces vocabulary casing. Keep the per-occurrence tests in `VocoPhraseProtectionTests`, the Rime vocabulary tests and the delivery test in `EphemeralDictationTests` when merging upstream.
+
 ### Dashboard unit localization (2026-10-26)
 
 Upstream `DashboardFormatters` hard-codes English suffixes, so the zh-Hant Dashboard showed `12K`, `3h 5m` and `1.2 sec`. Compact numbers now use Foundation's locale-aware `.compactName` (zh-Hant `1.2萬`, en unchanged `1.2K`); hour/minute/second strings go through `String(localized:)` with zh-Hant entries in `Voco/Localization/overrides.json`.
