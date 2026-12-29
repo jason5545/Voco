@@ -511,6 +511,47 @@ private final class EphemeralTestFixture {
 @Suite(.serialized)
 @MainActor
 struct EphemeralDictationTests {
+    @Test func wordConfidenceCanRouteWithoutChangingText() throws {
+        let defaults = try ScopedDefaults()
+        defer { defaults.restore() }
+        let service = ChinesePostProcessingService.shared
+        let previous = (service.lastModelProvider, service.lastAvgLogProb, service.lastWordConfidences,
+                        service.lastUncertainWords, service.isConfidenceRoutingEnabled, service.logProbThreshold)
+        defer {
+            (service.lastModelProvider, service.lastAvgLogProb, service.lastWordConfidences,
+             service.lastUncertainWords, service.isConfidenceRoutingEnabled, service.logProbThreshold) = previous
+        }
+        service.lastModelProvider = .qwen3
+        service.isConfidenceRoutingEnabled = true
+        service.logProbThreshold = -0.3
+        service.lastAvgLogProb = -0.2
+        // 先滿足既有標點檢查，才會進入詞級分流。
+        let text = "今天下午散步。"
+        let high = WordConfidence(word: "今天", confidence: 0.96)
+        let middle = WordConfidence(word: "下午", confidence: 0.94)
+        service.lastWordConfidences = [high, middle, WordConfidence(word: "散步", confidence: 0.99)]
+        let highResult = service.process(text)
+        #expect(!highResult.needsLLMCorrection)
+        #expect(highResult.processedText == text)
+        service.lastWordConfidences = [high, middle, WordConfidence(word: "散步", confidence: 0.32)]
+        let result = service.process(text)
+        #expect(result.needsLLMCorrection)
+        #expect(result.processedText == text)
+    }
+
+    @Test func anotherProviderDoesNotInheritQwenHints() async throws {
+        let fixture = try EphemeralTestFixture()
+        defer { fixture.tearDown() }
+        let service = ChinesePostProcessingService.shared
+        let previous = (service.lastWordConfidences, service.lastUncertainWords)
+        defer { (service.lastWordConfidences, service.lastUncertainWords) = previous }
+        service.lastWordConfidences = [WordConfidence(word: "prior", confidence: 0.1)]
+        service.lastUncertainWords = [UncertainWord(text: "prior", logProb: -2.3)]
+        await fixture.completeDictation()
+        #expect(service.lastWordConfidences.isEmpty)
+        #expect(service.lastUncertainWords.isEmpty)
+    }
+
     @Test func correctionServicesFollowCurrentDefaultsUnlessInjected() throws {
         let first = try ScopedDefaults()
         first.set(true, forKey: VocoAutoApplyModelService.enabledKey)

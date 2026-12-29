@@ -26,6 +26,16 @@ final class VocoTranscriptionProcessor {
         return conditionalPlan?.spelling(text) ?? text
     }
 
+    /// 增強與保守重試共用提示。只對回候選稿中仍存在的詞，不讓詞庫已改掉的原詞回流。
+    static func enhancementHints(_ words: [UncertainWord], in text: String) -> [UncertainWord] {
+        words.compactMap { word in
+            if text.contains(word.text) { return word }
+            let traditional = OpenCCConverter.shared.traditionalScript(word.text)
+            guard text.contains(traditional) else { return nil }
+            return UncertainWord(text: traditional, logProb: word.logProb)
+        }
+    }
+
     private var isEphemeral: Bool { dictationPrivacy?.isEphemeral ?? false }
 
     /// Test seam: production sends the real key events.
@@ -105,6 +115,11 @@ final class VocoTranscriptionProcessor {
         }
 
         let actualDuration = await AudioFileMetadata.duration(for: audioURL)
+        // 提示也會送進一般增強與保守重試，切換引擎後不要沿用上一句的 Qwen 詞彙。
+        if model.provider != .qwen3 && model.provider != .qwen3CoreML {
+            postProcessor.lastWordConfidences = []
+            postProcessor.lastUncertainWords = []
+        }
         postProcessor.lastModelProvider = model.provider
         postProcessor.lastAudioDuration = actualDuration
 
@@ -155,6 +170,7 @@ final class VocoTranscriptionProcessor {
         shadowConfidenceAssessment = normalizedOutput.confidenceAssessment
         // 保護機制可能選回原文。正規化結果仍單獨記在 normalizedTranscript。
         text = approvedSpelling(normalizedOutput.confidenceAssessment.selectedCandidate)
+        postProcessor.lastUncertainWords = Self.enhancementHints(postProcessor.lastUncertainWords, in: text)
         if conditionalPlan != nil {
             // 評估使用選定結果，原始紀錄則保留第一遍完整辨識。
             transcription.rawTranscript = shadowRawASRText

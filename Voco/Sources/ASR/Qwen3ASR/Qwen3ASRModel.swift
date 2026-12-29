@@ -51,15 +51,6 @@ class Qwen3ASRModel {
 
     private static let logger = Logger(subsystem: AppIdentifiers.subsystem, category: "Qwen3ASRModel")
 
-    /// Count CJK characters in text
-    private static func cjkCount(in text: String) -> Int {
-        text.unicodeScalars.filter {
-            (0x4E00...0x9FFF).contains($0.value) ||
-            (0x3400...0x4DBF).contains($0.value) ||
-            (0x3000...0x303F).contains($0.value)  // CJK punctuation
-        }.count
-    }
-
     /// Map NLLanguage to stable language names for detectedLanguage reporting
     private static let nlLanguageToName: [NLLanguage: String] = [
         .simplifiedChinese: "Chinese",
@@ -460,7 +451,7 @@ class Qwen3ASRModel {
 
         var totalLogProb: Double = 0.0
         var logProbTokenCount: Int = 0
-        var allTokenLogProbs: [(index: Int, tokenId: Int32, logProb: Double)] = []
+        var allTokenLogProbs: [(id: Int, logProb: Double)] = []
         let hotwordTokenSequences: [[Int32]] = {
             guard let tokenizer, decodingOptions.hotwordBiasBoost != 0 else { return [] }
             var seen = Set<[Int32]>()
@@ -484,7 +475,7 @@ class Qwen3ASRModel {
             let tokenLogProb = Double(tokenLogit - lse)
             totalLogProb += tokenLogProb
             logProbTokenCount += 1
-            allTokenLogProbs.append((index: logProbTokenCount - 1, tokenId: token, logProb: tokenLogProb))
+            allTokenLogProbs.append((id: Int(token), logProb: tokenLogProb))
         }
 
         var (hiddenStates, newCache) = try textDecoder(inputsEmbeds: inputEmbeds, cache: cache)
@@ -556,132 +547,52 @@ class Qwen3ASRModel {
             )
         }
 
-        // All generated tokens are transcription text (no prefix to strip)
-        // since <asr_text> is always in the input prompt.
-        let filtered = generatedTokens.filter { $0 != Int32(tokens.eosTokenId) }
-        let decodedTokens = decodeAllTokens(
-            allTokenLogProbs: allTokenLogProbs,
-            textTokens: filtered,
-            tokenizer: tokenizer
-        )
-        let uncertainWords = buildUncertainWords(decodedTokens: decodedTokens)
-        let wordConfidences = buildAllWordConfidences(decodedTokens: decodedTokens)
+        // collectLogProb 已排除 EOS。直接使用同一批 token 與分數，避免另行過濾後錯位。
+        let transcript = Self.decodeTranscript(allTokenLogProbs, tokenizer: tokenizer)
         return TranscriptionResult(
-            text: tokenizer.decode(tokens: filtered.map { Int($0) })
-                .trimmingCharacters(in: .whitespaces),
+            text: transcript.text,
             avgLogProb: avgLogProb,
             tokenCount: logProbTokenCount,
             detectedLanguage: nil,  // Language detection done by caller via NLLanguageRecognizer
-            uncertainWords: uncertainWords,
-            wordConfidences: wordConfidences
+            uncertainWords: transcript.uncertainWords,
+            wordConfidences: transcript.wordConfidences
         )
     }
 
-    // MARK: - Uncertain Word Grouping
+    // MARK: - Per-word confidence
 
     private static let uncertaintyThreshold: Double = -1.0
 
-    private struct DecodedToken {
-        let index: Int
-        let text: String  // decoded text with ▁ prefix stripped
-        let logProb: Double
-        let startsNewWord: Bool  // SentencePiece ▁ boundary
-    }
-
-    /// Decode all tokens once, building a shared representation for both
-    /// uncertain word detection and per-word confidence scoring.
-    private func decodeAllTokens(
-        allTokenLogProbs: [(index: Int, tokenId: Int32, logProb: Double)],
-        textTokens: [Int32],
-        tokenizer: Qwen3Tokenizer
-    ) -> [DecodedToken] {
-        var logProbByIndex: [Int: Double] = [:]
-        logProbByIndex.reserveCapacity(allTokenLogProbs.count)
-        for entry in allTokenLogProbs {
-            logProbByIndex[entry.index] = entry.logProb
-        }
-
-        return textTokens.enumerated().map { (i, tokenId) in
-            let decoded = tokenizer.decode(tokens: [Int(tokenId)])
-            let startsNewWord = decoded.hasPrefix("\u{2581}")
-            let text = startsNewWord ? String(decoded.dropFirst()) : decoded
-            return DecodedToken(
-                index: i,
-                text: text,
-                logProb: logProbByIndex[i] ?? 0.0,
-                startsNewWord: startsNewWord
-            )
-        }
-    }
-
-    /// Build UncertainWord list by grouping adjacent low-confidence tokens
-    private func buildUncertainWords(decodedTokens: [DecodedToken]) -> [UncertainWord] {
-        let lowConfTokens = decodedTokens.filter { $0.logProb < Self.uncertaintyThreshold }
-        guard !lowConfTokens.isEmpty else { return [] }
-
-        // Group adjacent low-confidence tokens
-        var groups: [[DecodedToken]] = []
-        var currentGroup: [DecodedToken] = []
-
-        for token in lowConfTokens {
-            if let last = currentGroup.last {
-                if token.index == last.index + 1 {
-                    currentGroup.append(token)
-                } else {
-                    groups.append(currentGroup)
-                    currentGroup = [token]
-                }
-            } else {
-                currentGroup = [token]
-            }
-        }
-        if !currentGroup.isEmpty {
-            groups.append(currentGroup)
-        }
-
-        // Convert groups to UncertainWord, applying CJK/Latin merge limits
-        var words: [UncertainWord] = []
-        for group in groups {
-            let mergedText = group.map { $0.text }.joined()
-            let trimmed = mergedText.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { continue }
-
-            if Self.cjkCount(in: trimmed) > 4 { continue }
-
-            let avgLogProb = group.map { $0.logProb }.reduce(0, +) / Double(group.count)
-            words.append(UncertainWord(text: trimmed, logProb: avgLogProb))
-        }
-
-        return Array(words.sorted { $0.logProb < $1.logProb }.prefix(8))
-    }
-
-    // MARK: - Per-Word Confidence
-
-    /// Build confidence scores for ALL words by grouping tokens at SentencePiece boundaries.
-    private func buildAllWordConfidences(decodedTokens: [DecodedToken]) -> [WordConfidence] {
-        guard !decodedTokens.isEmpty else { return [] }
-
+    static func decodeTranscript(
+        _ tokens: [(id: Int, logProb: Double)], tokenizer: Qwen3Tokenizer
+    ) -> (text: String, wordConfidences: [WordConfidence], uncertainWords: [UncertainWord]) {
         var words: [WordConfidence] = []
-        var currentWord = ""
-        var currentLogProbs: [Double] = []
+        var uncertain: [UncertainWord] = []
+        let text = tokenizer.decode(tokens: tokens.map(\.id)) { segment, tokenIndices in
+            segment.enumerateSubstrings(in: segment.startIndex..<segment.endIndex, options: .byWords) {
+                word, range, _, _ in
+                guard let word, word.contains(where: { $0.isLetter || $0.isNumber }) else { return }
+                let utf8 = segment.utf8
+                let start = utf8.distance(from: utf8.startIndex, to: range.lowerBound)
+                let end = utf8.distance(from: utf8.startIndex, to: range.upperBound)
 
-        for token in decodedTokens {
-            if token.startsNewWord && !currentWord.isEmpty {
-                let meanLP = currentLogProbs.reduce(0, +) / Double(currentLogProbs.count)
-                words.append(WordConfidence(word: currentWord, confidence: min(1.0, Float(exp(meanLP)))))
-                currentWord = ""
-                currentLogProbs = []
+                // 同一 token 在一個詞內只計一次。若橫跨詞界，兩詞都沿用該次預測的分數。
+                var lastIndex: Int?
+                var sum = 0.0
+                var count = 0
+                for index in tokenIndices[start..<end] where index != lastIndex {
+                    sum += tokens[index].logProb
+                    count += 1
+                    lastIndex = index
+                }
+                guard count > 0 else { return }
+                let mean = sum / Double(count)
+                words.append(WordConfidence(word: word, confidence: min(1, Float(exp(mean)))))
+                if mean < uncertaintyThreshold {
+                    uncertain.append(UncertainWord(text: word, logProb: mean))
+                }
             }
-
-            currentWord += token.text
-            currentLogProbs.append(token.logProb)
         }
-
-        if !currentWord.isEmpty {
-            let meanLP = currentLogProbs.reduce(0, +) / Double(currentLogProbs.count)
-            words.append(WordConfidence(word: currentWord, confidence: min(1.0, Float(exp(meanLP)))))
-        }
-
-        return words
+        return (text, words, Array(uncertain.sorted { $0.logProb < $1.logProb }.prefix(8)))
     }
 }

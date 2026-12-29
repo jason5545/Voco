@@ -94,47 +94,46 @@ class Qwen3Tokenizer {
         }
     }
 
-    func decode(tokens: [Int]) -> String {
-        var allBytes: [UInt8] = []
+    /// 回呼只接收解碼成功的文字區段。每個 UTF-8 位元組都對應到原始序列中的 token 位置。
+    /// 在裁掉首尾空白前提供位置，避免空白、跨 token 的字和重複詞造成錯位。
+    func decode(tokens: [Int], onText: ((String, [Int]) -> Void)? = nil) -> String {
+        var bytes: [UInt8] = []
+        var tokenIndices: [Int] = []
         var result = ""
 
-        for tokenId in tokens {
-            if let token = idToToken[tokenId] {
-                // Skip special tokens like <|im_start|>, <|im_end|>
-                if token.hasPrefix("<|") && token.hasSuffix("|>") {
-                    continue
-                }
-
-                // Keep markers like <asr_text> — flush accumulated bytes first
-                if token.hasPrefix("<") && token.hasSuffix(">") && !token.contains("|") {
-                    if !allBytes.isEmpty {
-                        if let decoded = String(bytes: allBytes, encoding: .utf8) {
-                            result += decoded
-                        }
-                        allBytes.removeAll()
-                    }
-                    result += token
-                    continue
-                }
-
-                // Accumulate bytes via byte-level BPE reverse mapping
-                for char in token {
-                    if let byte = Self.unicodeToByte[char] {
-                        allBytes.append(byte)
-                    } else {
-                        allBytes.append(contentsOf: String(char).utf8)
-                    }
-                }
-            }
-        }
-
-        // Flush remaining bytes
-        if !allBytes.isEmpty {
-            if let decoded = String(bytes: allBytes, encoding: .utf8) {
+        func flush() {
+            guard !bytes.isEmpty else { return }
+            if let decoded = String(bytes: bytes, encoding: .utf8) {
                 result += decoded
+                onText?(decoded, tokenIndices)
             }
+            bytes.removeAll(keepingCapacity: true)
+            tokenIndices.removeAll(keepingCapacity: true)
         }
 
+        for (index, id) in tokens.enumerated() {
+            guard let token = idToToken[id] else { continue }
+            if token.hasPrefix("<|") && token.hasSuffix("|>") { continue }
+
+            // 保留 <asr_text> 等標記，標記本身不參與詞級計分。
+            if token.hasPrefix("<") && token.hasSuffix(">") && !token.contains("|") {
+                flush()
+                result += token
+                continue
+            }
+
+            for char in token {
+                if let byte = Self.unicodeToByte[char] {
+                    bytes.append(byte)
+                } else {
+                    bytes.append(contentsOf: String(char).utf8)
+                }
+            }
+            if onText != nil {
+                tokenIndices.append(contentsOf: repeatElement(index, count: bytes.count - tokenIndices.count))
+            }
+        }
+        flush()
         return result.trimmingCharacters(in: .whitespaces)
     }
 

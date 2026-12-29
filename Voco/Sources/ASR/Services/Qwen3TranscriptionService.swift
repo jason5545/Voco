@@ -323,14 +323,7 @@ class Qwen3TranscriptionService: TranscriptionService {
                         trigger: specialistTrigger,
                         selection: selection
                     )
-                    result = Qwen3ASRModel.TranscriptionResult(
-                        text: mergedText,
-                        avgLogProb: probe.result.avgLogProb,
-                        tokenCount: probe.result.tokenCount,
-                        detectedLanguage: probe.result.detectedLanguage,
-                        uncertainWords: probe.result.uncertainWords,
-                        wordConfidences: probe.result.wordConfidences
-                    )
+                    result = probe.result.selectingTranscript(mergedText)
                     logger.info("Qwen3-ASR specialist selected reasons=\(specialistTrigger.reasons.joined(separator: ","), privacy: .public)")
                 } else {
                     logger.info("Qwen3-ASR specialist rejected reason=\(selection.reason, privacy: .public)")
@@ -367,14 +360,13 @@ class Qwen3TranscriptionService: TranscriptionService {
             self.lastAdapterMetadata = await engine.currentAdapterMetadata()
         }
         // 既有專用辨識優先。匯入、歷史重轉和指定外語都不啟動個人第二遍。
-        var chosen = result.text
         if !specialistTrigger.triggered, context.usesQwen3AudioAdapter,
            ["", "auto", "chinese", "zh", "zh-tw", "zh-hant"].contains(selectedLanguage?.lowercased() ?? ""),
            let plan = Qwen3ConditionalAdapters.load(in: modelDirectory(qwen3Model.modelId), primary: lastAdapterMetadata) {
             lastConditionalPlan = plan
             if let branch = plan.branch(for: result.text) {
-                chosen = await conditionalTranscript(
-                    baseline: result.text, plan: plan, branch: branch, audio: audioSamples,
+                result = await conditionalResult(
+                    primary: result, plan: plan, branch: branch, audio: audioSamples,
                     language: selectedLanguage, prompt: prompt
                 )
             }
@@ -390,22 +382,23 @@ class Qwen3TranscriptionService: TranscriptionService {
         }
 
         logger.info("Qwen3-ASR transcription complete (avgLogProb: \(String(format: "%.3f", result.avgLogProb)), tokens: \(result.tokenCount), chars: \(result.text.count))")
-        return chosen
+        return result.text
     }
 
-    private func conditionalTranscript(
-        baseline: String,
+    private func conditionalResult(
+        primary: Qwen3ASRModel.TranscriptionResult,
         plan: Qwen3ConditionalAdapters,
         branch: Qwen3ConditionalAdapters.Branch,
         audio: [Float],
         language: String?,
         prompt: String?
-    ) async -> String {
+    ) async -> Qwen3ASRModel.TranscriptionResult {
+        let baseline = primary.text
         let start = Date()
         let trigger = Qwen3ASRSpecialistTriggerDecision(
             triggered: true, reasons: ["confirmedContext"], requiredSurfaces: []
         )
-        var candidate: String?
+        var candidate: Qwen3ASRModel.TranscriptionResult?
         var metadata: Qwen3ASRAdapterMetadata?
         var accepted: String?
         var reason = "specialistUnavailable"
@@ -413,7 +406,7 @@ class Qwen3TranscriptionService: TranscriptionService {
             let probe = try await engine.transcribeWithSpecialistAdapter(
                 samples: audio, language: language, prompt: prompt, specialistID: branch.specialistID
             )
-            candidate = probe.result.text
+            candidate = probe.result
             metadata = probe.metadata
             let restored = await engine.currentAdapterMetadata()
             if !restored.adapterApplied || restored.adapterSHA256 != plan.baseline {
@@ -430,14 +423,14 @@ class Qwen3TranscriptionService: TranscriptionService {
         let chosen = accepted ?? baseline
         lastSpecialistRoutingMetadata = Qwen3ASRSpecialistRoutingMetadata(
             specialistID: branch.specialistID, baselineTranscript: baseline,
-            specialistTranscript: candidate, chosenTranscript: chosen, trigger: trigger,
+            specialistTranscript: candidate?.text, chosenTranscript: chosen, trigger: trigger,
             selection: Qwen3ASRSpecialistSelectionDecision(
                 selectSpecialist: accepted != nil, reason: reason, editDistance: nil, editBudget: nil,
                 residualEditDistance: nil, residualEditBudget: nil
             ), specialistAdapter: metadata
         )
         logger.info("Conditional ASR decision=\(reason, privacy: .public) seconds=\(Date().timeIntervalSince(start), privacy: .public)")
-        return chosen
+        return primary.selectingTranscript(chosen, alternative: candidate)
     }
 
     private func readAudioSamples(from url: URL) throws -> [Float] {
@@ -498,5 +491,18 @@ class Qwen3TranscriptionService: TranscriptionService {
 
     func cleanup() async {
         await engine.unloadModel()
+    }
+}
+
+extension Qwen3ASRModel.TranscriptionResult {
+    /// 保留原本的句級統計。只有整段吻合的解碼回合能提供詞級分數。
+    /// 合併稿可能只取了重聽中的幾個字，不能把任一遍的詞級提示套到整句。
+    func selectingTranscript(_ chosen: String, alternative: Self? = nil) -> Self {
+        guard chosen != text else { return self }
+        let match = alternative?.text == chosen ? alternative : nil
+        return Self(
+            text: chosen, avgLogProb: avgLogProb, tokenCount: tokenCount, detectedLanguage: detectedLanguage,
+            uncertainWords: match?.uncertainWords ?? [], wordConfidences: match?.wordConfidences ?? []
+        )
     }
 }
