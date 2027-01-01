@@ -552,6 +552,29 @@ struct EphemeralDictationTests {
         #expect(service.lastUncertainWords.isEmpty)
     }
 
+    @Test func postProcessingSettingsStayInMemoryInTestHost() throws {
+        // 用替身模擬原本開著的日用設定。即使隔離失效，也不寫到真正的偏好設定。
+        let scope = try ScopedDefaults()
+        defer { scope.restore() }
+        let defaults = UserDefaults.standard
+        scope.set(true, forKey: "ChinesePostProcessingEnabled")
+        scope.set(false, forKey: "ChinesePostProcessingOpenCC")
+        scope.set(-0.75, forKey: "ChinesePostProcessingLogProbThreshold")
+
+        let service = ChinesePostProcessingService.shared
+        let original = (service.isEnabled, service.isOpenCCEnabled, service.logProbThreshold)
+        defer { (service.isEnabled, service.isOpenCCEnabled, service.logProbThreshold) = original }
+
+        service.isEnabled = false
+        service.isOpenCCEnabled = true
+        service.logProbThreshold = -0.3
+        #expect(!service.isEnabled)
+        #expect(service.isOpenCCEnabled)
+        #expect(defaults.bool(forKey: "ChinesePostProcessingEnabled"))
+        #expect(!defaults.bool(forKey: "ChinesePostProcessingOpenCC"))
+        #expect(defaults.double(forKey: "ChinesePostProcessingLogProbThreshold") == -0.75)
+    }
+
     @Test func correctionServicesFollowCurrentDefaultsUnlessInjected() throws {
         let first = try ScopedDefaults()
         first.set(true, forKey: VocoAutoApplyModelService.enabledKey)

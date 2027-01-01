@@ -54,69 +54,79 @@ class ChinesePostProcessingService: ObservableObject {
 
     // MARK: - Settings (UserDefaults backed)
 
+    // 測試主機與日用版共用 bundle ID。測試只改記憶體中的值，避免共用服務
+    // 在暫存設定下初始化，之後又把暫存值寫回日用設定。
+    private let preferences: UserDefaults?
+
     @Published var isEnabled: Bool {
-        didSet { UserDefaults.standard.set(isEnabled, forKey: "ChinesePostProcessingEnabled") }
+        didSet { preferences?.set(isEnabled, forKey: "ChinesePostProcessingEnabled") }
     }
 
     @Published var isOpenCCEnabled: Bool {
-        didSet { UserDefaults.standard.set(isOpenCCEnabled, forKey: "ChinesePostProcessingOpenCC") }
+        didSet { preferences?.set(isOpenCCEnabled, forKey: "ChinesePostProcessingOpenCC") }
     }
 
     @Published var isPinyinCorrectionEnabled: Bool {
-        didSet { UserDefaults.standard.set(isPinyinCorrectionEnabled, forKey: "ChinesePostProcessingPinyin") }
+        didSet { preferences?.set(isPinyinCorrectionEnabled, forKey: "ChinesePostProcessingPinyin") }
     }
 
     @Published var isSpokenPunctuationEnabled: Bool {
-        didSet { UserDefaults.standard.set(isSpokenPunctuationEnabled, forKey: "ChinesePostProcessingSpokenPunctuation") }
+        didSet { preferences?.set(isSpokenPunctuationEnabled, forKey: "ChinesePostProcessingSpokenPunctuation") }
     }
 
     @Published var isHalfWidthConversionEnabled: Bool {
-        didSet { UserDefaults.standard.set(isHalfWidthConversionEnabled, forKey: "ChinesePostProcessingHalfWidth") }
+        didSet { preferences?.set(isHalfWidthConversionEnabled, forKey: "ChinesePostProcessingHalfWidth") }
     }
 
     @Published var isRepetitionDetectionEnabled: Bool {
-        didSet { UserDefaults.standard.set(isRepetitionDetectionEnabled, forKey: "ChinesePostProcessingRepetition") }
+        didSet { preferences?.set(isRepetitionDetectionEnabled, forKey: "ChinesePostProcessingRepetition") }
     }
 
     @Published var isConfidenceRoutingEnabled: Bool {
-        didSet { UserDefaults.standard.set(isConfidenceRoutingEnabled, forKey: "ChinesePostProcessingConfidence") }
+        didSet { preferences?.set(isConfidenceRoutingEnabled, forKey: "ChinesePostProcessingConfidence") }
     }
 
     @Published var isContextMemoryEnabled: Bool {
-        didSet { UserDefaults.standard.set(isContextMemoryEnabled, forKey: "ChinesePostProcessingContextMemory") }
+        didSet { preferences?.set(isContextMemoryEnabled, forKey: "ChinesePostProcessingContextMemory") }
     }
 
     @Published var isLLMValidationEnabled: Bool {
-        didSet { UserDefaults.standard.set(isLLMValidationEnabled, forKey: "ChinesePostProcessingLLMValidation") }
+        didSet { preferences?.set(isLLMValidationEnabled, forKey: "ChinesePostProcessingLLMValidation") }
     }
 
     @Published var logProbThreshold: Double {
-        didSet { UserDefaults.standard.set(logProbThreshold, forKey: "ChinesePostProcessingLogProbThreshold") }
+        didSet { preferences?.set(logProbThreshold, forKey: "ChinesePostProcessingLogProbThreshold") }
     }
 
     @Published var qwen3SkipThreshold: Int {
-        didSet { UserDefaults.standard.set(qwen3SkipThreshold, forKey: "ChinesePostProcessingQwen3SkipThreshold") }
+        didSet { preferences?.set(qwen3SkipThreshold, forKey: "ChinesePostProcessingQwen3SkipThreshold") }
     }
 
     @Published var whisperForceLLMThreshold: Int {
-        didSet { UserDefaults.standard.set(whisperForceLLMThreshold, forKey: "ChinesePostProcessingWhisperForceLLMThreshold") }
+        didSet { preferences?.set(whisperForceLLMThreshold, forKey: "ChinesePostProcessingWhisperForceLLMThreshold") }
     }
 
     // MARK: - Init
 
     private init() {
-        self.isEnabled = UserDefaults.standard.bool(forKey: "ChinesePostProcessingEnabled")
-        self.isOpenCCEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingOpenCC") as? Bool ?? true
-        self.isPinyinCorrectionEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingPinyin") as? Bool ?? true
-        self.isSpokenPunctuationEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingSpokenPunctuation") as? Bool ?? true
-        self.isHalfWidthConversionEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingHalfWidth") as? Bool ?? true
-        self.isRepetitionDetectionEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingRepetition") as? Bool ?? true
-        self.isConfidenceRoutingEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingConfidence") as? Bool ?? false
-        self.isContextMemoryEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingContextMemory") as? Bool ?? true
-        self.isLLMValidationEnabled = UserDefaults.standard.object(forKey: "ChinesePostProcessingLLMValidation") as? Bool ?? true
-        self.logProbThreshold = UserDefaults.standard.object(forKey: "ChinesePostProcessingLogProbThreshold") as? Double ?? -0.3
-        self.qwen3SkipThreshold = UserDefaults.standard.object(forKey: "ChinesePostProcessingQwen3SkipThreshold") as? Int ?? 30
-        self.whisperForceLLMThreshold = UserDefaults.standard.object(forKey: "ChinesePostProcessingWhisperForceLLMThreshold") as? Int ?? 30
+        #if os(macOS)
+        let preferences: UserDefaults? = VoiceInkApp.isRunningTests ? nil : .standard
+        #else
+        let preferences: UserDefaults? = .standard
+        #endif
+        self.preferences = preferences
+        self.isEnabled = preferences?.bool(forKey: "ChinesePostProcessingEnabled") ?? false
+        self.isOpenCCEnabled = preferences?.object(forKey: "ChinesePostProcessingOpenCC") as? Bool ?? true
+        self.isPinyinCorrectionEnabled = preferences?.object(forKey: "ChinesePostProcessingPinyin") as? Bool ?? true
+        self.isSpokenPunctuationEnabled = preferences?.object(forKey: "ChinesePostProcessingSpokenPunctuation") as? Bool ?? true
+        self.isHalfWidthConversionEnabled = preferences?.object(forKey: "ChinesePostProcessingHalfWidth") as? Bool ?? true
+        self.isRepetitionDetectionEnabled = preferences?.object(forKey: "ChinesePostProcessingRepetition") as? Bool ?? true
+        self.isConfidenceRoutingEnabled = preferences?.object(forKey: "ChinesePostProcessingConfidence") as? Bool ?? false
+        self.isContextMemoryEnabled = preferences?.object(forKey: "ChinesePostProcessingContextMemory") as? Bool ?? true
+        self.isLLMValidationEnabled = preferences?.object(forKey: "ChinesePostProcessingLLMValidation") as? Bool ?? true
+        self.logProbThreshold = preferences?.object(forKey: "ChinesePostProcessingLogProbThreshold") as? Double ?? -0.3
+        self.qwen3SkipThreshold = preferences?.object(forKey: "ChinesePostProcessingQwen3SkipThreshold") as? Int ?? 30
+        self.whisperForceLLMThreshold = preferences?.object(forKey: "ChinesePostProcessingWhisperForceLLMThreshold") as? Int ?? 30
     }
 
     // MARK: - Main Processing Pipeline
