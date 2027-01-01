@@ -3,6 +3,12 @@ import OSLog
 import SwiftData
 
 enum SessionMetricRecorder {
+    /// The app a dictation was pasted into. Only its identifier and name are kept.
+    struct TargetApp: Equatable, Sendable {
+        let bundleID: String
+        let name: String
+    }
+
     private static let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "SessionMetricRecorder")
     private static let source = "recorder"
 
@@ -11,7 +17,8 @@ enum SessionMetricRecorder {
         transcription: Transcription,
         model: (any TranscriptionModel)?,
         in modelContext: ModelContext,
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        targetApp: TargetApp? = nil
     ) throws -> Bool {
         guard transcription.transcriptionStatus == TranscriptionStatus.completed.rawValue else {
             return false
@@ -52,46 +59,43 @@ enum SessionMetricRecorder {
             aiEnhancementModelName: transcription.aiEnhancementModelName,
             enhancementDuration: enhancementDuration,
             enhancementEstimatedTokenCount: enhancementTokenEstimate?.tokenCount,
-            asrEngineID: transcription.asrEngineID,
-            languageMode: transcription.languageMode,
-            activeContextIDs: transcription.activeContextIDs,
-            canonicalizationReplacementCount: transcription.canonicalizationReplacements.count,
-            canonicalizationSuggestionCount: transcription.canonicalizationSuggestions.count,
-            confidenceScore: transcription.confidenceScore,
-            confidenceRoute: transcription.confidenceRoute,
-            confidenceReasons: transcription.confidenceReasons,
-            reviewTriggerCount: SessionMetric.reviewTriggerCount(from: transcription.reviewTriggers),
-            reviewTriggerIDs: SessionMetric.reviewTriggerIDs(from: transcription.reviewTriggers),
-            reviewTriggerSummaries: SessionMetric.reviewTriggerSummaries(from: transcription.reviewTriggers),
-            candidateCount: transcription.hypotheses.count,
-            candidateSourceCounts: SessionMetric.candidateSourceCounts(from: transcription.hypothesisDetails),
-            reviewRequiredCandidateCount: SessionMetric.reviewRequiredCandidateCount(in: transcription.hypothesisDetails),
-            candidateDivergenceRatio: SessionMetric.candidateDivergenceRatio(in: transcription.hypothesisDetails),
-            selectedCandidateHypothesisSource: SessionMetric.selectedCandidateHypothesisSource(
-                in: transcription.hypothesisDetails,
-                selectedCandidate: transcription.selectedCandidate
-            ),
-            selectedCandidate: transcription.selectedCandidate,
-            candidateSelectionSource: transcription.candidateSelectionSource,
-            userCorrectionDistance: transcription.userCorrectionDistance,
-            correctionFeedbackCount: transcription.correctionFeedback.count,
-            correctiveFeedbackCount: transcription.correctionFeedback.filter(\.isCorrectiveSignal).count,
-            correctionFeedbackReasons: SessionMetric.correctionFeedbackReasons(from: transcription.correctionFeedback),
-            styleGuardReasonCount: SessionMetric.styleGuardReasons(from: transcription.styleGuardReasons).count,
-            styleGuardReasons: SessionMetric.styleGuardReasons(from: transcription.styleGuardReasons),
-            styleGuardRejectedCharacterCount: transcription.styleGuardRejectedText?.count ?? 0,
-            sourceTranscriptionID: transcription.sourceTranscriptionID,
-            retranscriptionChangeCategory: transcription.retranscriptionAnalysis?.changeCategory.rawValue,
-            retranscriptionChangeRatio: transcription.retranscriptionAnalysis?.changeRatio,
-            retranscriptionEditDistance: transcription.retranscriptionAnalysis?.editDistance,
-            retranscriptionConfidenceDelta: transcription.retranscriptionAnalysis?.confidenceDelta,
-            finalPastedCharacterCount: finalPastedCharacterCount(from: transcription),
-            finalPastedWordCount: finalPastedWordCount(from: transcription),
-            pasteCommandPosted: transcription.pasteCommandPosted
+            targetAppBundleID: targetApp?.bundleID,
+            targetAppName: targetApp?.name
         )
 
+        metric.recordDictationMetadata(from: transcription)
         modelContext.insert(metric)
         logger.notice("Recorded session metric for transcription \(transcriptionId.uuidString, privacy: .public)")
+        return true
+    }
+
+    /// Records a failed or canceled recording once; call before saving the context.
+    static func recordOutcome(of transcription: Transcription, in modelContext: ModelContext) {
+        guard let status = transcription.transcriptionStatus.flatMap(TranscriptionStatus.init(rawValue:)),
+            status == .failed || status == .canceled
+        else { return }
+
+        let transcriptionId = transcription.id
+        let existing = FetchDescriptor<RecordingOutcome>(predicate: #Predicate { $0.transcriptionId == transcriptionId })
+        guard ((try? modelContext.fetchCount(existing)) ?? 0) == 0 else { return }
+        modelContext.insert(
+            RecordingOutcome(transcriptionId: transcriptionId, timestamp: transcription.timestamp, status: status))
+    }
+
+    /// Matches a session's stats to its text after it's enhanced again in History.
+    @discardableResult
+    static func updateAfterReEnhancement(of transcription: Transcription, in modelContext: ModelContext) throws -> Bool {
+        let transcriptionId = transcription.id
+        var descriptor = FetchDescriptor<SessionMetric>(
+            predicate: #Predicate { $0.transcriptionId == transcriptionId }
+        )
+        descriptor.fetchLimit = 1
+        guard let metric = try modelContext.fetch(descriptor).first else { return false }
+
+        metric.wordCount = WordCounter.count(in: finalTextForCounting(from: transcription))
+        metric.aiEnhancementModelName = transcription.aiEnhancementModelName
+        metric.enhancementDuration = transcription.enhancementDuration.flatMap { $0 > 0 ? $0 : nil }
+        metric.enhancementEstimatedTokenCount = EnhancementTokenEstimate.estimate(from: transcription)?.tokenCount
         return true
     }
 
@@ -133,7 +137,7 @@ enum SessionMetricRecorder {
         return true
     }
 
-    private static func finalTextForCounting(from transcription: Transcription) -> String {
+    static func finalTextForCounting(from transcription: Transcription) -> String {
         if let finalPastedText = transcription.finalPastedText,
            !finalPastedText.isEmpty {
             return finalPastedText
@@ -149,17 +153,4 @@ enum SessionMetricRecorder {
         return transcription.text
     }
 
-    private static func finalPastedCharacterCount(from transcription: Transcription) -> Int {
-        transcription.finalPastedText?.count ?? 0
-    }
-
-    private static func finalPastedWordCount(from transcription: Transcription) -> Int {
-        guard let pastedText = transcription.finalPastedText?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !pastedText.isEmpty
-        else {
-            return 0
-        }
-        return WordCounter.count(in: pastedText)
-    }
 }

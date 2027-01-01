@@ -2,7 +2,7 @@ import Foundation
 
 extension Transcription {
     var preferredHistoryText: String {
-        enhancedHistoryText ?? text
+        enhancedHistoryText ?? VocoTranscriptionOutput.preferredText(for: self, preferEnhanced: false) ?? text
     }
 
     var hasEnhancedHistoryText: Bool {
@@ -35,7 +35,7 @@ extension Transcription {
         return value.isValidEmoji ? .emoji(value) : .symbol(value)
     }
 
-    private var enhancedHistoryText: String? {
+    var enhancedHistoryText: String? {
         guard let enhancedText = historyEnhancementDetailText else { return nil }
 
         let normalizedLowercasedText = enhancedText

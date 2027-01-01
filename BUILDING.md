@@ -3,7 +3,7 @@
 ## Requirements
 
 - macOS 15.0 or later
-- Xcode with Command Line Tools
+- Xcode with Swift 6.2 or later and Command Line Tools
 - Git
 
 ## Local Build
@@ -58,5 +58,6 @@ Select the `VoiceInk` scheme. Run builds `VoiceInk Dev.app`; Archive uses Releas
 
 - Run `make check` to verify the required tools.
 - Run `make whisper` if the framework is missing.
+- If the build says the Metal Toolchain is missing, run `xcodebuild -downloadComponent MetalToolchain`.
 - If several Apple Development identities exist, set `LOCAL_CODESIGN_IDENTITY` explicitly.
 - For additional help, open a [GitHub issue](https://github.com/Beingpax/VoiceInk/issues).

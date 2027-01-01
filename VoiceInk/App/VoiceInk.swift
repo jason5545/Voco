@@ -10,7 +10,9 @@ struct VoiceInkApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     let container: ModelContainer
 
-    @StateObject private var engine: VoiceInkEngine
+    // Retain the engine without re-evaluating every scene on each recording state and live
+    // transcript update. Views that display engine state observe it via environmentObject.
+    @State private var engine: VoiceInkEngine
     // Retain managers without subscribing the entire scene to download progress.
     @State private var whisperModelManager: WhisperModelManager
     @State private var fluidAudioModelManager: FluidAudioModelManager
@@ -46,10 +48,10 @@ struct VoiceInkApp: App {
 
         AppDefaults.registerDefaults()
         VocoDefaults.registerDefaults()
+        StreamingKeysMigration.migrateSonioxV6()
         AppLanguagePreference.applyStored()
         AppAppearancePreference.applyStored()
         OnboardingV2Migration.prepareIfNeeded()
-        Task { await VoiceInkMigrationService.shared.migrateIfNeeded() }
 
         let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "Initialization")
         // Keep existing model order stable; append new models after synced entities.
@@ -58,12 +60,17 @@ struct VoiceInkApp: App {
             VocabularyWord.self,
             WordReplacement.self,
             SessionMetric.self,
+            RecordingOutcome.self,
         ])
         let resolvedContainer: ModelContainer
 
         // Attempt 1: Try persistent storage
         do {
-            resolvedContainer = try Self.createPersistentContainer(schema: schema, logger: logger)
+            if Self.isRunningTests {
+                resolvedContainer = try Self.createInMemoryContainer(schema: schema, logger: logger)
+            } else {
+                resolvedContainer = try Self.createPersistentContainer(schema: schema, logger: logger)
+            }
         } catch let persistentError {
             // Attempt 2: Try in-memory storage
             do {
@@ -99,7 +106,8 @@ struct VoiceInkApp: App {
         // Initialize services with proper sharing of instances
         let aiService = AIService()
         _aiService = StateObject(wrappedValue: aiService)
-        aiService.refreshOllamaAvailabilityInBackground()
+        // Ollama can still be starting at login, so retry a failed check 3 times.
+        aiService.refreshOllamaAvailabilityInBackground(retries: 3)
         Task { @MainActor in
             await aiService.fetchOpenRouterModelsIfNeededForMigration()
         }
@@ -109,18 +117,15 @@ struct VoiceInkApp: App {
 
         let enhancementService = AIEnhancementService(aiService: aiService, modelContext: resolvedContainer.mainContext)
         _enhancementService = StateObject(wrappedValue: enhancementService)
-        let autoLearnReviewer = AutoLearnAIReviewer(enhancementService: enhancementService)
         Task {
-            await AutoLearnService.shared.configure(
-                modelContainer: resolvedContainer,
-                reviewer: autoLearnReviewer
-            )
+            guard VocoAutoLearnPolicy.isEnabled else { return }
+            await AutoLearnService.shared.configure(modelContainer: resolvedContainer) { suggestions in
+                AutoLearnSuggestionController.shared.update(suggestions)
+            }
         }
 
         // 1. Create modelsDirectory URL
-        let appSupportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(AppIdentifiers.bundleID)
-        let modelsDirectory = appSupportDirectory.appendingPathComponent("WhisperModels")
+        let modelsDirectory = AppDirectories.downloads.appendingPathComponent("WhisperModels")
 
         // 2. Create model managers
         let whisperModelManager = WhisperModelManager(modelsDirectory: modelsDirectory)
@@ -157,7 +162,7 @@ struct VoiceInkApp: App {
         _fluidAudioModelManager = State(initialValue: fluidAudioModelManager)
         _transcriptionModelManager = StateObject(wrappedValue: transcriptionModelManager)
         _recorderUIManager = StateObject(wrappedValue: recorderUIManager)
-        _engine = StateObject(wrappedValue: engine)
+        _engine = State(initialValue: engine)
 
         // 7. Create other services that depend on engine
         let recordingShortcutManager = RecordingShortcutManager(engine: engine, recorderUIManager: recorderUIManager)
@@ -178,6 +183,7 @@ struct VoiceInkApp: App {
         _prewarmService = StateObject(wrappedValue: prewarmService)
 
         appDelegate.menuBarManager = menuBarManager
+        appDelegate.engine = engine
 
         // Ensure no lingering recording state from previous runs
         Task {
@@ -186,19 +192,22 @@ struct VoiceInkApp: App {
 
         AppShortcuts.updateAppShortcutParameters()
 
-        let statsMigrationTask = SessionMetricMigrationService.shared.runIfNeeded(
-            modelContainer: resolvedContainer)
-        let mainContext = resolvedContainer.mainContext
-        Task { @MainActor in
-            await statsMigrationTask?.value
-            TranscriptionAutoCleanupService.shared.startMonitoring(modelContext: mainContext)
-
-            let tokenBackfillTask = SessionMetricMigrationService.shared.runEnhancementTokenBackfillIfNeeded(
-                modelContainer: resolvedContainer)
-            await tokenBackfillTask?.value
-        }
-
         if !Self.isRunningTests {
+            let statsMigrationTask = SessionMetricMigrationService.shared.runStatsMigrationIfNeeded(
+                modelContainer: resolvedContainer)
+            let mainContext = resolvedContainer.mainContext
+            Task { @MainActor in
+                await statsMigrationTask?.value
+                // Before cleanup, so old failures are copied before their history can be deleted.
+                await SessionMetricMigrationService.shared.runOutcomeBackfillIfNeeded(
+                    modelContainer: resolvedContainer)?.value
+                TranscriptionAutoCleanupService.shared.startMonitoring(modelContext: mainContext)
+
+                let tokenBackfillTask = SessionMetricMigrationService.shared.runEnhancementTokenBackfillIfNeeded(
+                    modelContainer: resolvedContainer)
+                await tokenBackfillTask?.value
+            }
+
             VocoDictionaryRepairPlan.applyIfRequested(context: resolvedContainer.mainContext)
             VocoAutoApplyModelService.shared.startAutomaticWorkerSync()
         }
@@ -231,8 +240,7 @@ struct VoiceInkApp: App {
     }
 
     private static func createPersistentContainer(schema: Schema, logger: Logger) throws -> ModelContainer {
-        let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(AppIdentifiers.bundleID, isDirectory: true)
+        let appSupportURL = AppDirectories.data
 
         try? FileManager.default.createDirectory(at: appSupportURL, withIntermediateDirectories: true)
 
@@ -263,7 +271,7 @@ struct VoiceInkApp: App {
             cloudKitDatabase: dictionaryCloudKit
         )
 
-        let statsSchema = Schema([SessionMetric.self])
+        let statsSchema = Schema([SessionMetric.self, RecordingOutcome.self])
         let statsConfig = ModelConfiguration(
             "stats",
             schema: statsSchema,
@@ -282,13 +290,13 @@ struct VoiceInkApp: App {
 
     private static func createInMemoryContainer(schema: Schema, logger: Logger) throws -> ModelContainer {
         let transcriptSchema = Schema([Transcription.self])
-        let transcriptConfig = ModelConfiguration("default", schema: transcriptSchema, isStoredInMemoryOnly: true)
+        let transcriptConfig = ModelConfiguration("default", schema: transcriptSchema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
 
         let dictionarySchema = Schema([VocabularyWord.self, WordReplacement.self])
-        let dictionaryConfig = ModelConfiguration("dictionary", schema: dictionarySchema, isStoredInMemoryOnly: true)
+        let dictionaryConfig = ModelConfiguration("dictionary", schema: dictionarySchema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
 
-        let statsSchema = Schema([SessionMetric.self])
-        let statsConfig = ModelConfiguration("stats", schema: statsSchema, isStoredInMemoryOnly: true)
+        let statsSchema = Schema([SessionMetric.self, RecordingOutcome.self])
+        let statsConfig = ModelConfiguration("stats", schema: statsSchema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
 
         do {
             return try ModelContainer(for: schema, configurations: transcriptConfig, dictionaryConfig, statsConfig)
@@ -316,27 +324,14 @@ struct VoiceInkApp: App {
                         .environmentObject(aiService)
                         .environmentObject(enhancementService)
                         .modelContainer(container)
-                        .lazyChangeLogPresenter { isPresenting in
-                            if isPresenting {
-                                if enableAnnouncements {
-                                    AnnouncementsService.shared.stop()
-                                }
-                            } else {
-                                if enableAnnouncements {
-                                    AnnouncementsService.shared.start()
-                                }
-                                showLaunchRemindersIfNeeded()
-                            }
-                        }
                         .onAppear {
-                            if !ChangeLogManager.needsPresentation() {
-                                if enableAnnouncements {
-                                    AnnouncementsService.shared.start()
-                                }
-                                showLaunchRemindersIfNeeded()
+                            if enableAnnouncements {
+                                AnnouncementsService.shared.start()
                             }
+                            showLaunchRemindersIfNeeded()
 
                             GitHubStarPromptCoordinator.shared.scheduleIfNeeded(modelContainer: container)
+                            ModelUpgradePromptCoordinator.shared.scheduleIfNeeded()
 
                             // Run due audio-only cleanup and schedule future checks when transcript cleanup is not managing retention.
                             if !UserDefaults.standard.bool(forKey: CleanupSettingsKeys.isTranscriptionCleanupEnabled)
@@ -379,15 +374,19 @@ struct VoiceInkApp: App {
                         .environmentObject(transcriptionModelManager)
                         .environmentObject(aiService)
                         .environmentObject(enhancementService)
-                        .frame(width: AppWindowLayout.width)
-                        .frame(minHeight: AppWindowLayout.minimumHeight)
+                        .frame(
+                            minWidth: AppWindowLayout.minimumWidth,
+                            maxWidth: .infinity,
+                            minHeight: AppWindowLayout.minimumHeight,
+                            maxHeight: .infinity
+                        )
                         .background(
                             WindowAccessor { window in
                                 WindowManager.shared.configureWindow(window)
                             })
                 }
             }
-            .confettiCelebrationPresenter()
+            .licenseCelebrationPresenter()
             .onReceive(
                 LifecycleObserver.shared.publisher(
                     for: [.applicationDidBecomeActive, .systemDidWake]
@@ -397,7 +396,7 @@ struct VoiceInkApp: App {
             }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: AppWindowLayout.width, height: AppWindowLayout.minimumHeight)
+        .defaultSize(width: AppWindowLayout.defaultWidth, height: AppWindowLayout.defaultHeight)
         .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
@@ -447,12 +446,23 @@ struct VoiceInkApp: App {
         guard !didShowLaunchReminders else { return }
         didShowLaunchReminders = true
 
-        if !AXIsProcessTrusted() {
+        switch ControlPermission.status {
+        case .granted:
+            break
+        case .chosenAppsOnly:
             NotificationManager.shared.showNotification(
-                title: String(localized: "Accessibility permission is not provided"),
+                title: String(localized: "VoiceInk needs full access to work properly."),
                 type: .warning,
                 duration: 7.0,
-                actionButton: (String(localized: "Open Settings"), Self.openAccessibilitySettings)
+                actionButton: (String(localized: "Open Settings"), { PermissionGuideController.shared.start(for: .accessibility) })
+            )
+            return
+        case .notGranted:
+            NotificationManager.shared.showNotification(
+                title: String(localized: "Allow VoiceInk in \(ControlPermission.settingsName)"),
+                type: .warning,
+                duration: 7.0,
+                actionButton: (String(localized: "Open Settings"), { PermissionGuideController.shared.start(for: .accessibility) })
             )
             return
         }
@@ -467,7 +477,7 @@ struct VoiceInkApp: App {
         }
     }
 
-    private static var isRunningTests: Bool {
+    static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 

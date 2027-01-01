@@ -1,6 +1,26 @@
 import Foundation
 
 enum CorrectionDiffEngine {
+    static func replacementPair(from revision: AutoLearnRevision) -> (source: String, destination: String)? {
+        let originalSegments = segments(in: revision.original)
+        let correctedSegments = segments(in: revision.corrected)
+        guard originalSegments.count <= AutoLearnLimits.maximumDiffSegments,
+            correctedSegments.count <= AutoLearnLimits.maximumDiffSegments
+        else { return nil }
+
+        let hunks = segmentHunks(from: originalSegments, to: correctedSegments)
+        guard hunks.count == 1, let hunk = hunks.first,
+            hunk.originalRange.count <= AutoLearnLimits.maximumCandidateSegments,
+            hunk.correctedRange.count <= AutoLearnLimits.maximumCandidateSegments,
+            let source = fragment(from: revision.original, segments: originalSegments,
+                segmentRange: hunk.originalRange),
+            let destination = fragment(from: revision.corrected, segments: correctedSegments,
+                segmentRange: hunk.correctedRange)
+        else { return nil }
+
+        return cleanedPair(source: source, destination: destination)
+    }
+
     private struct TextSegment: Equatable {
         let text: String
         let range: Range<String.Index>
@@ -26,7 +46,8 @@ enum CorrectionDiffEngine {
         ",", "!", "?", ";", ":", "…", "(", ")", "[", "]", "{", "}", "\"", "“", "”",
     ]
 
-    static func candidates(from revision: AutoLearnRevision) -> [DetectedCorrectionCandidate] {
+    static func candidates(from revision: AutoLearnRevision,
+        usesAIReviewer: Bool = AutoLearnSettings.usesAIReviewer) -> [DetectedCorrectionCandidate] {
         let original = revision.original.precomposedStringWithCanonicalMapping
         let corrected = revision.corrected.precomposedStringWithCanonicalMapping
         guard original != corrected else { return [] }
@@ -39,9 +60,11 @@ enum CorrectionDiffEngine {
             return []
         }
 
+        guard keepsMostWords(originalSegments: originalSegments, correctedSegments: correctedSegments)
+        else { return [] }
         let hunks = segmentHunks(from: originalSegments, to: correctedSegments)
         var seen = Set<String>()
-        var results: [DetectedCorrectionCandidate] = []
+        var extracted: [(candidate: DetectedCorrectionCandidate, pair: (source: String, destination: String))] = []
 
         for (hunkIndex, hunk) in hunks.enumerated() {
             guard !hunk.originalRange.isEmpty,
@@ -96,7 +119,10 @@ enum CorrectionDiffEngine {
                 continue
             }
 
-            guard pair.source != pair.destination,
+            let eligible = usesAIReviewer
+                ? AutoLearnLocalReviewPolicy.fitsLimits(source: pair.source, destination: pair.destination)
+                : AutoLearnLocalReviewPolicy.accepts(source: pair.source, destination: pair.destination)
+            guard pair.source != pair.destination, eligible,
                 !pair.source.contains(","),
                 pair.source.count <= AutoLearnLimits.maximumCandidateCharacters,
                 pair.destination.count <= AutoLearnLimits.maximumCandidateCharacters,
@@ -109,15 +135,47 @@ enum CorrectionDiffEngine {
 
             let deduplicationKey = pair.source + "\u{0}" + pair.destination
             guard seen.insert(deduplicationKey).inserted else { continue }
-
-            results.append(
-                DetectedCorrectionCandidate(
-                    originalText: originalSnippet,
-                    correctedText: correctedSnippet
-                ))
+            extracted.append((DetectedCorrectionCandidate(originalText: originalSnippet,
+                correctedText: correctedSnippet), pair))
         }
-
+        var results: [DetectedCorrectionCandidate] = []
+        var destinations = Set<String>()
+        for (candidate, pair) in extracted {
+            if usesAIReviewer {
+                results.append(candidate)
+                continue
+            }
+            let key = WordReplacementVariants.destinationKey(for: pair.destination)
+            if !destinations.contains(key) {
+                guard destinations.count < AutoLearnLimits.maximumSuggestionsPerObservation else { continue }
+                destinations.insert(key)
+            }
+            results.append(candidate)
+        }
         return results
+    }
+
+    /// True while `corrected` can still be a correction of `original` rather than
+    /// different text (a new message, a placeholder, a rewrite).
+    static func keepsMostWords(original: String, corrected: String) -> Bool {
+        keepsMostWords(
+            originalSegments: segments(in: AutoLearnTextNormalizer.accessibilityComparable(original)),
+            correctedSegments: segments(in: AutoLearnTextNormalizer.accessibilityComparable(corrected)))
+    }
+
+    /// A correction leaves at least half of the dictated words unchanged; anything
+    /// else is a rewrite or a different message. Case-only changes count as unchanged.
+    /// Unspaced scripts (Chinese, Japanese, Thai) have no word gaps, so only spaced words are counted.
+    private static func keepsMostWords(originalSegments: [TextSegment], correctedSegments: [TextSegment]) -> Bool {
+        func spacedWords(_ segments: [TextSegment]) -> [String] {
+            segments.filter { !$0.isBoundary && !$0.text.unicodeScalars.contains(where: isCompactScriptScalar) }
+                .map { $0.text.lowercased() }
+        }
+        let original = spacedWords(originalSegments)
+        guard !original.isEmpty else { return true }
+        let corrected = spacedWords(correctedSegments)
+        let changedCount = corrected.difference(from: original).removals.count
+        return changedCount * 2 <= original.count
     }
 
     private static func segments(in text: String) -> [TextSegment] {

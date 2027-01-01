@@ -4400,6 +4400,8 @@ struct VoiceInkTests {
             canHandleShortcutAction: { true },
             isRecorderVisible: { isRecorderVisible },
             recordingState: { recordingState },
+            isShortcutHeld: { _ in false },
+            finishHeldRecording: {},
             toggleRecorderPanel: { _ in
                 toggleCount += 1
                 if toggleCount == 1 {
@@ -4462,6 +4464,8 @@ struct VoiceInkTests {
                 canHandleShortcutAction: { true },
                 isRecorderVisible: { isRecorderVisible },
                 recordingState: { recordingState },
+                isShortcutHeld: { _ in false },
+                finishHeldRecording: {},
                 toggleRecorderPanel: { _ in
                     toggleCount += 1
                     isRecorderVisible = true
@@ -4524,6 +4528,8 @@ struct VoiceInkTests {
             canHandleShortcutAction: { true },
             isRecorderVisible: { isRecorderVisible },
             recordingState: { recordingState },
+            isShortcutHeld: { _ in false },
+            finishHeldRecording: {},
             toggleRecorderPanel: { _ in
                 toggleCount += 1
                 isRecorderVisible = true

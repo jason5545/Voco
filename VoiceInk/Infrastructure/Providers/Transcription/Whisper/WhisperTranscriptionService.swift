@@ -57,39 +57,42 @@ class WhisperTranscriptionService: TranscriptionService {
         // Read audio data
         let data = try readAudioSamples(audioURL)
 
-        // Set prompt
-        await whisperContext.setLanguage(context.language)
-        await whisperContext.setPrompt(context.prompt ?? "")
-
-        // Transcribe
-        let success = await whisperContext.fullTranscribe(samples: data)
-
-        guard success else {
-            logger.error("❌ Core transcription engine failed (whisper_full).")
-            throw VoiceInkEngineError.whisperCoreFailed
+        // The actor applies settings and reads the result atomically, keeping concurrent
+        // recordings/imports from overwriting each other's language, hints or output.
+        let text: String
+        do {
+            text = try await whisperContext.transcribe(samples: data, request: context)
+        } catch {
+            await releaseUnsharedContext(whisperContext)
+            throw error
         }
-
-        let text = await whisperContext.getTranscription()
-
         logger.notice("Whisper transcription completed successfully.")
-
-        // Only release resources if we created a new context (not using the shared one)
-        if await modelProvider?.whisperContext !== whisperContext {
-            await whisperContext.releaseResources()
-            self.whisperContext = nil
-        }
-
+        await releaseUnsharedContext(whisperContext)
         return text
     }
 
+    private func releaseUnsharedContext(_ context: WhisperContext) async {
+        guard await modelProvider?.whisperContext !== context else { return }
+        await context.releaseResources()
+        if whisperContext === context {
+            whisperContext = nil
+        }
+    }
+
     private func readAudioSamples(_ url: URL) throws -> [Float] {
-        let data = try Data(contentsOf: url)
-        let floats = stride(from: 44, to: data.count, by: 2).map {
-            return data[$0..<$0 + 2].withUnsafeBytes {
-                let short = Int16(littleEndian: $0.load(as: Int16.self))
-                return max(-1.0, min(Float(short) / 32767.0, 1.0))
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        let headerSize = 44
+        guard data.count > headerSize else { return [] }
+        let sampleCount = (data.count - headerSize) / 2
+        return data.withUnsafeBytes { bytes in
+            [Float](unsafeUninitializedCapacity: sampleCount) { buffer, initializedCount in
+                for index in 0..<sampleCount {
+                    let short = Int16(
+                        littleEndian: bytes.loadUnaligned(fromByteOffset: headerSize + index * 2, as: Int16.self))
+                    buffer[index] = max(-1.0, min(Float(short) / 32767.0, 1.0))
+                }
+                initializedCount = sampleCount
             }
         }
-        return floats
     }
 }

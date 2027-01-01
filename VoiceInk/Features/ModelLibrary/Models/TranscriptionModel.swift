@@ -15,6 +15,8 @@ enum ModelProvider: String, Codable, Hashable, CaseIterable {
     case assemblyAI = "AssemblyAI"
     case xai = "xAI"
     case cartesia = "Cartesia"
+    case zoomScribe = "Zoom Scribe"
+    case speechify = "Speechify"
     case openRouter = "OpenRouter"
     case custom = "Custom"
     case nativeApple = "Native Apple"
@@ -134,6 +136,7 @@ struct TranscribeCppModel: TranscriptionModel, Sendable {
     let ramUsage: Double
     let publisher: String
     let supportedLanguages: [String: String]
+    var supportsStreaming = false
 
     var isMultilingualModel: Bool { supportedLanguages.count > 1 }
 }
@@ -148,10 +151,13 @@ struct CloudModel: TranscriptionModel {
     let isMultilingualModel: Bool
     let supportsStreaming: Bool
     let supportedLanguages: [String: String]
+    /// Extra languages shown when real-time is off.
+    let recordedOnlyLanguages: [String: String]
 
     init(
         id: UUID = UUID(), name: String, displayName: String, description: String, provider: ModelProvider,
-        isMultilingual: Bool, supportsStreaming: Bool = false, supportedLanguages: [String: String]
+        isMultilingual: Bool, supportsStreaming: Bool = false, supportedLanguages: [String: String],
+        recordedOnlyLanguages: [String: String] = [:]
     ) {
         self.id = id
         self.name = name
@@ -161,6 +167,7 @@ struct CloudModel: TranscriptionModel {
         self.isMultilingualModel = isMultilingual
         self.supportsStreaming = supportsStreaming
         self.supportedLanguages = supportedLanguages
+        self.recordedOnlyLanguages = recordedOnlyLanguages
     }
 }
 

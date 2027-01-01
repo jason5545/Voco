@@ -1,6 +1,37 @@
 import Foundation
 
 enum StreamingKeysMigration {
+    // Run before services load model selections or decode saved modes.
+    static func migrateSonioxV6(defaults: UserDefaults = .standard) {
+        // The catalog has one entry for both async and realtime; the realtime toggle
+        // selects stt-rt-v6 when recording starts.
+        let legacyModels: Set<String> = ["stt-async-v5", "stt-rt-v5"]
+        if let selected = defaults.string(forKey: "CurrentTranscriptionModel"),
+            legacyModels.contains(selected)
+        {
+            defaults.set("stt-async-v6", forKey: "CurrentTranscriptionModel")
+        }
+
+        for key in ["modeConfigurationsV2", "powerModeConfigurationsV2"] {
+            guard let data = defaults.data(forKey: key),
+                var configs = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+            else { continue }
+            var changed = false
+            for index in configs.indices {
+                for field in ["selectedTranscriptionModelName", "selectedWhisperModel"] {
+                    guard let selected = configs[index][field] as? String,
+                        legacyModels.contains(selected)
+                    else { continue }
+                    configs[index][field] = "stt-async-v6"
+                    changed = true
+                }
+            }
+            if changed, let updated = try? JSONSerialization.data(withJSONObject: configs) {
+                defaults.set(updated, forKey: key)
+            }
+        }
+    }
+
     static func run() {
         let defaults = UserDefaults.standard
         if !defaults.bool(forKey: "streaming-keys-migrated") {
@@ -41,6 +72,8 @@ enum StreamingKeysMigration {
         }
 
         migrateSonioxV5(defaults: defaults)
+        migrateSonioxV6(defaults: defaults)
+        migrateVoxtral3(defaults: defaults)
     }
 
     private static func migrateSonioxV5(defaults: UserDefaults) {
@@ -77,5 +110,41 @@ enum StreamingKeysMigration {
                 defaults.set(newData, forKey: modeKey)
             }
         }
+    }
+
+    private static func migrateVoxtral3(defaults: UserDefaults) {
+        guard !defaults.bool(forKey: "voxtral-3-models-migrated") else { return }
+        let legacyModels: Set<String> = [
+            "voxtral-mini-latest", "voxtral-mini-2507", "voxtral-mini-2602",
+            "voxtral-mini-transcribe-realtime-2602",
+        ]
+
+        let globalSelection = defaults.string(forKey: "CurrentTranscriptionModel")
+        // The old combined entry used realtime by default. Preserve that behavior.
+        if let selected = globalSelection, legacyModels.contains(selected) {
+            defaults.set("voxtral-mini-transcribe-realtime-3-0", forKey: "CurrentTranscriptionModel")
+        }
+
+        for key in ["modeConfigurationsV2", "powerModeConfigurationsV2"] {
+            guard let data = defaults.data(forKey: key),
+                  var configs = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { continue }
+            var changed = false
+            for index in configs.indices {
+                // Preserve each mode's setting when it inherits the legacy global model.
+                let selected = configs[index]["selectedTranscriptionModelName"] as? String
+                    ?? configs[index]["selectedWhisperModel"] as? String
+                    ?? globalSelection
+                guard let selected,
+                      legacyModels.contains(selected) else { continue }
+                let realtime = configs[index]["isRealtimeTranscriptionEnabled"] as? Bool ?? true
+                configs[index]["selectedTranscriptionModelName"] = realtime
+                    ? "voxtral-mini-transcribe-realtime-3-0" : "voxtral-mini-transcribe-3-0"
+                changed = true
+            }
+            if changed, let updated = try? JSONSerialization.data(withJSONObject: configs) {
+                defaults.set(updated, forKey: key)
+            }
+        }
+        defaults.set(true, forKey: "voxtral-3-models-migrated")
     }
 }

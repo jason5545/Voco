@@ -69,7 +69,7 @@ struct RimeVocabularyImportSheet: View {
                             ForEach(preview.sourceWarnings, id: \.self) { warning in
                                 Label(warning, systemImage: "exclamationmark.triangle")
                                     .font(.system(size: 12))
-                                    .foregroundStyle(AppTheme.Status.warning)
+                                    .foregroundStyle(AppTheme.Status.warningStrong)
                             }
                         }
                     }
@@ -199,7 +199,7 @@ private struct RimeVocabularyPreviewRow: View {
             } else {
                 Image(systemName: item.isSkipped ? "minus.circle" : "info.circle")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(item.isSkipped ? AppTheme.Status.warning : .secondary)
+                    .foregroundStyle(item.isSkipped ? AppTheme.Status.warningStrong : .secondary)
                     .frame(width: 16, height: 16)
                     .padding(.top, 3)
             }
@@ -233,7 +233,7 @@ private struct RimeVocabularyPreviewRow: View {
 
                     Text(item.statusLabel)
                         .font(.system(size: 12))
-                        .foregroundStyle(item.isSkipped ? AppTheme.Status.warning : .secondary)
+                        .foregroundStyle(item.isSkipped ? AppTheme.Status.warningStrong : .secondary)
                 }
             }
 

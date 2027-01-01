@@ -1,6 +1,6 @@
 import Foundation
-import SwiftData
 import OSLog
+import SwiftData
 
 @MainActor
 final class SessionMetricMigrationService {
@@ -9,181 +9,311 @@ final class SessionMetricMigrationService {
     private let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "SessionMetricMigrationService")
     private let completionKey = "HasCompletedStatsMigration"
     private let backfillVersionKey = "SessionMetricBackfillVersion"
-    private let tokenBackfillCompletionKey = "HasCompletedStatsTokenBackfillV3"
     private let currentBackfillVersion = 10
-    private(set) var isRunning = false
+    private let tokenBackfillCompletionKey = "HasCompletedStatsTokenBackfillV3"
+    private let outcomeBackfillCompletionKey = "HasCompletedRecordingOutcomeBackfill"
+    private(set) var isStatsMigrationRunning = false
+    private(set) var isTokenBackfillRunning = false
+    private(set) var isOutcomeBackfillRunning = false
+
+    var isRunning: Bool {
+        isStatsMigrationRunning || isTokenBackfillRunning || isOutcomeBackfillRunning
+    }
 
     private init() {}
 
     @discardableResult
-    func runIfNeeded(modelContainer: ModelContainer) -> Task<Void, Never>? {
-        let needsInitialMigration = !UserDefaults.standard.bool(forKey: completionKey)
-        let needsCurrentBackfill = UserDefaults.standard.integer(forKey: backfillVersionKey) < currentBackfillVersion
-
-        guard (needsInitialMigration || needsCurrentBackfill), !isRunning else { return nil }
-        isRunning = true
+    func runStatsMigrationIfNeeded(modelContainer: ModelContainer) -> Task<Void, Never>? {
+        let backfillVersionKey = self.backfillVersionKey
+        let currentBackfillVersion = self.currentBackfillVersion
+        let needsMetadata = UserDefaults.standard.integer(forKey: backfillVersionKey) < currentBackfillVersion
+        guard !isStatsMigrationRunning, needsMetadata || !UserDefaults.standard.bool(forKey: completionKey) else { return nil }
+        isStatsMigrationRunning = true
 
         let logger = self.logger
         let completionKey = self.completionKey
-        let backfillVersionKey = self.backfillVersionKey
-        let currentBackfillVersion = self.currentBackfillVersion
 
         return Task.detached(priority: .utility) {
-            let backgroundContext = ModelContext(modelContainer)
             var insertedCount = 0
-            var updatedCount = 0
 
             do {
-                // Fetch once instead of checking per record.
-                let existingMetrics = try backgroundContext.fetch(FetchDescriptor<SessionMetric>())
-                let existingMetricsByTranscriptionID = Dictionary(
-                    existingMetrics.map { ($0.transcriptionId, $0) },
-                    uniquingKeysWith: { first, _ in first }
-                )
+                // Recordings from now on record their own stats; skipping them avoids counting one twice.
+                let startedAt = Date()
+                var idDescriptor = FetchDescriptor<SessionMetric>()
+                idDescriptor.propertiesToFetch = [\.transcriptionId]
+                let existingIds = Set(try ModelContext(modelContainer).fetch(idDescriptor).map(\.transcriptionId))
 
-                let descriptor = FetchDescriptor<Transcription>(
-                    predicate: #Predicate<Transcription> { $0.transcriptionStatus == "completed" }
-                )
-                let transcriptions = try backgroundContext.fetch(descriptor)
-
-                for transcription in transcriptions {
-                    if let existingMetric = existingMetricsByTranscriptionID[transcription.id] {
-                        existingMetric.recordDictationMetadata(from: transcription)
-                        updatedCount += 1
-                        continue
-                    }
-
-                    let enhancementDuration = transcription.enhancementDuration.flatMap { $0 > 0 ? $0 : nil }
-                    let audioDuration = max(transcription.duration, 0)
-                    let transcriptionDuration = transcription.transcriptionDuration.flatMap { $0 > 0 ? $0 : nil }
-                    let speedFactor = transcriptionDuration.flatMap { d in
-                        audioDuration > 0 ? audioDuration / d : nil
-                    }
-                    let finalPastedText = transcription.finalPastedText ?? ""
-                    let finalPastedTextForCounting = finalPastedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let finalPastedWordCount = finalPastedTextForCounting.isEmpty
-                        ? 0
-                        : WordCounter.count(in: finalPastedTextForCounting)
-                    let textForCounting: String = {
-                        if let finalPasted = transcription.finalPastedText,
-                           !finalPasted.isEmpty { return finalPasted }
-                        if let enhanced = transcription.enhancedText,
-                           transcription.enhancementDuration != nil,
-                           !enhanced.isEmpty { return enhanced }
-                        return transcription.text
-                    }()
-
-                    let metric = SessionMetric(
-                        transcriptionId: transcription.id,
-                        timestamp: transcription.timestamp,
-                        source: "recorder",
-                        wordCount: WordCounter.count(in: textForCounting),
-                        audioDuration: audioDuration,
-                        transcriptionModelName: transcription.transcriptionModelName,
-                        transcriptionDuration: transcriptionDuration,
-                        speedFactor: speedFactor,
-                        modeName: transcription.modeName,
-                        aiEnhancementModelName: transcription.aiEnhancementModelName,
-                        enhancementDuration: enhancementDuration,
-                        asrEngineID: transcription.asrEngineID,
-                        languageMode: transcription.languageMode,
-                        activeContextIDs: transcription.activeContextIDs,
-                        canonicalizationReplacementCount: transcription.canonicalizationReplacements.count,
-                        canonicalizationSuggestionCount: transcription.canonicalizationSuggestions.count,
-                        confidenceScore: transcription.confidenceScore,
-                        confidenceRoute: transcription.confidenceRoute,
-                        confidenceReasons: transcription.confidenceReasons,
-                        reviewTriggerCount: SessionMetric.reviewTriggerCount(from: transcription.reviewTriggers),
-                        reviewTriggerIDs: SessionMetric.reviewTriggerIDs(from: transcription.reviewTriggers),
-                        reviewTriggerSummaries: SessionMetric.reviewTriggerSummaries(from: transcription.reviewTriggers),
-                        candidateCount: transcription.hypotheses.count,
-                        candidateSourceCounts: SessionMetric.candidateSourceCounts(from: transcription.hypothesisDetails),
-                        reviewRequiredCandidateCount: SessionMetric.reviewRequiredCandidateCount(in: transcription.hypothesisDetails),
-                        candidateDivergenceRatio: SessionMetric.candidateDivergenceRatio(in: transcription.hypothesisDetails),
-                        selectedCandidateHypothesisSource: SessionMetric.selectedCandidateHypothesisSource(
-                            in: transcription.hypothesisDetails,
-                            selectedCandidate: transcription.selectedCandidate
-                        ),
-                        selectedCandidate: transcription.selectedCandidate,
-                        candidateSelectionSource: transcription.candidateSelectionSource,
-                        userCorrectionDistance: transcription.userCorrectionDistance,
-                        correctionFeedbackCount: transcription.correctionFeedback.count,
-                        correctiveFeedbackCount: transcription.correctionFeedback.filter(\.isCorrectiveSignal).count,
-                        correctionFeedbackReasons: SessionMetric.correctionFeedbackReasons(from: transcription.correctionFeedback),
-                        styleGuardReasonCount: SessionMetric.styleGuardReasons(from: transcription.styleGuardReasons).count,
-                        styleGuardReasons: SessionMetric.styleGuardReasons(from: transcription.styleGuardReasons),
-                        styleGuardRejectedCharacterCount: transcription.styleGuardRejectedText?.count ?? 0,
-                        sourceTranscriptionID: transcription.sourceTranscriptionID,
-                        retranscriptionChangeCategory: transcription.retranscriptionAnalysis?.changeCategory.rawValue,
-                        retranscriptionChangeRatio: transcription.retranscriptionAnalysis?.changeRatio,
-                        retranscriptionEditDistance: transcription.retranscriptionAnalysis?.editDistance,
-                        retranscriptionConfidenceDelta: transcription.retranscriptionAnalysis?.confidenceDelta,
-                        finalPastedCharacterCount: finalPastedText.count,
-                        finalPastedWordCount: finalPastedWordCount,
-                        pasteCommandPosted: transcription.pasteCommandPosted
+                // In batches, with a fresh context each, so a long history isn't held in memory.
+                let batchSize = 500
+                var offset = 0
+                while true {
+                    let context = ModelContext(modelContainer)
+                    var descriptor = FetchDescriptor<Transcription>(
+                        predicate: #Predicate<Transcription> {
+                            $0.transcriptionStatus == "completed" && $0.timestamp < startedAt
+                        },
+                        sortBy: [SortDescriptor(\.timestamp)]
                     )
-                    backgroundContext.insert(metric)
-                    insertedCount += 1
-                }
+                    descriptor.fetchLimit = batchSize
+                    descriptor.fetchOffset = offset
+                    let batch = try context.fetch(descriptor)
 
-                if insertedCount > 0 || updatedCount > 0 {
-                    try backgroundContext.save()
+                    // 舊版的統計可能已建立，但還沒有 Voco 的校正與貼上欄位。
+                    if needsMetadata {
+                        let ids = batch.map(\.id).filter { existingIds.contains($0) }
+                        if !ids.isEmpty {
+                            let metrics = try context.fetch(FetchDescriptor<SessionMetric>(
+                                predicate: #Predicate { ids.contains($0.transcriptionId) }
+                            ))
+                            let rows = Dictionary(batch.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                            for metric in metrics {
+                                if let row = rows[metric.transcriptionId] {
+                                    metric.recordDictationMetadata(from: row)
+                                }
+                            }
+                        }
+                    }
+
+                    for transcription in batch
+                    where !existingIds.contains(transcription.id) && Self.isDictation(transcription) {
+                        context.insert(Self.makeSessionMetric(from: transcription))
+                        insertedCount += 1
+                    }
+                    if context.hasChanges {
+                        try context.save()
+                    }
+
+                    if batch.count < batchSize { break }
+                    offset += batch.count
                 }
 
                 UserDefaults.standard.set(true, forKey: completionKey)
-                UserDefaults.standard.set(currentBackfillVersion, forKey: backfillVersionKey)
-                logger.notice("Completed stats migration/backfill with \(insertedCount, privacy: .public) inserted and \(updatedCount, privacy: .public) updated session metric(s)")
+                if needsMetadata {
+                    UserDefaults.standard.set(currentBackfillVersion, forKey: backfillVersionKey)
+                }
+                logger.notice(
+                    "Completed stats migration with \(insertedCount, privacy: .public) inserted session metric(s)")
             } catch {
-                logger.error("Stats migration failed: \(error.localizedDescription, privacy: .public)")
+                logger.error("Stats migration failed: \(error, privacy: .public)")
             }
 
             await MainActor.run {
-                SessionMetricMigrationService.shared.isRunning = false
-                NotificationCenter.default.post(name: .sessionMetricsDidChange, object: nil)
+                SessionMetricMigrationService.shared.isStatsMigrationRunning = false
+                DashboardStatsCache.statsDidChange()
+            }
+        }
+    }
+
+    /// Copies past failed and canceled recordings into the stats store, once.
+    @discardableResult
+    func runOutcomeBackfillIfNeeded(modelContainer: ModelContainer) -> Task<Void, Never>? {
+        guard !UserDefaults.standard.bool(forKey: outcomeBackfillCompletionKey), !isOutcomeBackfillRunning else {
+            return nil
+        }
+        isOutcomeBackfillRunning = true
+
+        let logger = self.logger
+        let completionKey = self.outcomeBackfillCompletionKey
+
+        return Task.detached(priority: .utility) {
+            do {
+                let context = ModelContext(modelContainer)
+                var descriptor = FetchDescriptor<Transcription>(
+                    predicate: #Predicate<Transcription> {
+                        $0.transcriptionStatus == "failed" || $0.transcriptionStatus == "canceled"
+                    }
+                )
+                descriptor.propertiesToFetch = [\.id, \.timestamp, \.transcriptionStatus]
+                var insertedCount = 0
+                for transcription in try context.fetch(descriptor) {
+                    guard let status = transcription.transcriptionStatus.flatMap(TranscriptionStatus.init(rawValue:))
+                    else { continue }
+                    // Checked per row, so a failure recorded live meanwhile isn't copied twice. Failures are few.
+                    let transcriptionId = transcription.id
+                    let existing = FetchDescriptor<RecordingOutcome>(
+                        predicate: #Predicate { $0.transcriptionId == transcriptionId })
+                    guard try context.fetchCount(existing) == 0 else { continue }
+                    context.insert(
+                        RecordingOutcome(
+                            transcriptionId: transcription.id, timestamp: transcription.timestamp, status: status))
+                    insertedCount += 1
+                }
+                if context.hasChanges {
+                    try context.save()
+                }
+
+                UserDefaults.standard.set(true, forKey: completionKey)
+                logger.notice("Copied \(insertedCount, privacy: .public) recording outcome(s) into the stats store")
+            } catch {
+                logger.error("Recording outcome backfill failed: \(error, privacy: .public)")
+            }
+
+            await MainActor.run {
+                SessionMetricMigrationService.shared.isOutcomeBackfillRunning = false
+                DashboardStatsCache.statsDidChange()
             }
         }
     }
 
     @discardableResult
     func runEnhancementTokenBackfillIfNeeded(modelContainer: ModelContainer) -> Task<Void, Never>? {
-        guard !UserDefaults.standard.bool(forKey: tokenBackfillCompletionKey), !isRunning else { return nil }
-        isRunning = true
+        guard !UserDefaults.standard.bool(forKey: tokenBackfillCompletionKey), !isTokenBackfillRunning else {
+            return nil
+        }
+        isTokenBackfillRunning = true
+
         let logger = self.logger
         let tokenBackfillCompletionKey = self.tokenBackfillCompletionKey
 
         return Task.detached(priority: .utility) {
             let backgroundContext = ModelContext(modelContainer)
+            let batchSize = 500
             var updatedCount = 0
+
             do {
-                let metrics = try backgroundContext.fetch(FetchDescriptor<SessionMetric>())
-                for metric in metrics {
-                    guard metric.enhancementEstimatedTokenCount == nil else { continue }
-                    let transcriptionId = metric.transcriptionId
-                    var descriptor = FetchDescriptor<Transcription>(
-                        predicate: #Predicate<Transcription> { transcription in
-                            transcription.id == transcriptionId && transcription.transcriptionStatus == "completed"
-                        }
+                let metricCount = try backgroundContext.fetchCount(FetchDescriptor<SessionMetric>())
+                var offset = 0
+
+                while offset < metricCount {
+                    var descriptor = FetchDescriptor<SessionMetric>(
+                        sortBy: [SortDescriptor(\SessionMetric.timestamp, order: .forward)]
                     )
-                    descriptor.fetchLimit = 1
-                    guard let transcription = try backgroundContext.fetch(descriptor).first,
-                        let estimate = EnhancementTokenEstimate.estimate(from: transcription)
-                    else { continue }
-                    metric.enhancementEstimatedTokenCount = estimate.tokenCount
-                    updatedCount += 1
+                    descriptor.fetchLimit = batchSize
+                    descriptor.fetchOffset = offset
+
+                    let metrics = try backgroundContext.fetch(descriptor)
+                    if metrics.isEmpty {
+                        break
+                    }
+
+                    var batchUpdatedCount = 0
+                    for metric in metrics {
+                        guard Self.hasEnhancementModel(metric.aiEnhancementModelName),
+                            let transcription = try Self.completedTranscription(
+                                for: metric.transcriptionId,
+                                in: backgroundContext
+                            )
+                        else {
+                            continue
+                        }
+
+                        if Self.applyEnhancementTokenEstimate(to: metric, from: transcription) {
+                            batchUpdatedCount += 1
+                        }
+                    }
+
+                    if batchUpdatedCount > 0 {
+                        updatedCount += batchUpdatedCount
+                        try backgroundContext.save()
+                    }
+
+                    offset += metrics.count
                 }
-                if updatedCount > 0 {
-                    try backgroundContext.save()
-                }
+
                 UserDefaults.standard.set(true, forKey: tokenBackfillCompletionKey)
-                logger.notice("Completed enhancement token backfill with \(updatedCount, privacy: .public) updated session metric(s)")
+                logger.notice(
+                    "Completed enhancement token backfill with \(updatedCount, privacy: .public) updated session metric(s)"
+                )
             } catch {
                 logger.error("Enhancement token backfill failed: \(error, privacy: .public)")
             }
 
             await MainActor.run {
-                SessionMetricMigrationService.shared.isRunning = false
-                NotificationCenter.default.post(name: .sessionMetricsDidChange, object: nil)
+                SessionMetricMigrationService.shared.isTokenBackfillRunning = false
+                // The backfill edits existing sessions, which the reused totals can't see.
+                DashboardStatsCache.statsDidChange(discardingTotals: true)
             }
         }
+    }
+
+    nonisolated private static func makeSessionMetric(from transcription: Transcription) -> SessionMetric {
+        let enhancementDuration = positiveDuration(transcription.enhancementDuration)
+        let audioDuration = max(transcription.duration, 0)
+        let transcriptionDuration = positiveDuration(transcription.transcriptionDuration)
+        let speedFactor = transcriptionDuration.flatMap { duration in
+            audioDuration > 0 ? audioDuration / duration : nil
+        }
+        let enhancementTokenEstimate = EnhancementTokenEstimate.estimate(from: transcription)
+
+        let metric = SessionMetric(
+            transcriptionId: transcription.id,
+            timestamp: transcription.timestamp,
+            source: "recorder",
+            wordCount: WordCounter.count(in: textForCounting(from: transcription)),
+            audioDuration: audioDuration,
+            transcriptionModelName: transcription.transcriptionModelName,
+            transcriptionDuration: transcriptionDuration,
+            speedFactor: speedFactor,
+            modeName: transcription.modeName,
+            aiEnhancementModelName: transcription.aiEnhancementModelName,
+            enhancementDuration: enhancementDuration,
+            enhancementEstimatedTokenCount: enhancementTokenEstimate?.tokenCount
+        )
+        metric.recordDictationMetadata(from: transcription)
+        return metric
+    }
+
+    nonisolated private static func completedTranscription(
+        for transcriptionId: UUID,
+        in context: ModelContext
+    ) throws -> Transcription? {
+        var descriptor = FetchDescriptor<Transcription>(
+            predicate: #Predicate<Transcription> { transcription in
+                transcription.id == transcriptionId && transcription.transcriptionStatus == "completed"
+            }
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    nonisolated private static func applyEnhancementTokenEstimate(
+        to metric: SessionMetric,
+        from transcription: Transcription
+    ) -> Bool {
+        guard let estimate = EnhancementTokenEstimate.estimate(from: transcription) else {
+            return false
+        }
+
+        var didUpdate = false
+        if metric.enhancementEstimatedTokenCount != estimate.tokenCount {
+            metric.enhancementEstimatedTokenCount = estimate.tokenCount
+            didUpdate = true
+        }
+
+        return didUpdate
+    }
+
+    nonisolated private static func hasEnhancementModel(_ modelName: String?) -> Bool {
+        guard let modelName else {
+            return false
+        }
+
+        return !modelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    nonisolated private static func textForCounting(from transcription: Transcription) -> String {
+        if let pasted = transcription.finalPastedText, !pasted.isEmpty { return pasted }
+        if let enhancedText = transcription.enhancedText,
+            transcription.enhancementDuration != nil,
+            !enhancedText.isEmpty
+        {
+            return enhancedText
+        }
+
+        return transcription.text
+    }
+
+    /// Imported files, re-transcriptions and typed chats aren't dictations.
+    nonisolated private static func isDictation(_ transcription: Transcription) -> Bool {
+        if let fileName = transcription.audioFileURL.flatMap(URL.init(string:))?.lastPathComponent,
+            fileName.hasPrefix("transcribed_") || fileName.hasPrefix("retranscribed_")
+        {
+            return false
+        }
+        return transcription.audioFileURL != nil || transcription.duration > 0
+    }
+
+    nonisolated private static func positiveDuration(_ duration: TimeInterval?) -> TimeInterval? {
+        duration.flatMap { $0 > 0 ? $0 : nil }
     }
 }

@@ -14,7 +14,7 @@ struct AIEnhancementResult: Sendable {
 
 @MainActor
 class AIEnhancementService: ObservableObject {
-    private let logger = Logger(subsystem: AppIdentifiers.subsystem, category: "AIEnhancementService")
+    private let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "AIEnhancementService")
 
     @Published var customPrompts: [CustomPrompt] {
         didSet {
@@ -22,17 +22,17 @@ class AIEnhancementService: ObservableObject {
         }
     }
 
-    @Published var lastSystemMessageSent: String?
-    @Published var lastUserMessageSent: String?
-
     var allPrompts: [CustomPrompt] {
         return customPrompts
     }
 
+    @Published var lastSystemMessageSent: String?
+    @Published var lastUserMessageSent: String?
+    @Published var lastCapturedClipboard: String?
     let aiService: AIService
     let vocoContext = VocoEnhancementContext()
-    private let screenCaptureService: ScreenCaptureService
-    private let customVocabularyService: CustomVocabularyService
+    private var lastCapturedScreen: String?
+    private let screenCaptureService = ScreenCaptureService()
     private var requestTimeout: TimeInterval {
         EnhancementRequestSettings.timeout
     }
@@ -40,13 +40,9 @@ class AIEnhancementService: ObservableObject {
     private var lastRequestTime: Date?
     private let modelContext: ModelContext
 
-    @Published var lastCapturedClipboard: String?
-
     init(aiService: AIService = AIService(), modelContext: ModelContext) {
         self.aiService = aiService
         self.modelContext = modelContext
-        self.screenCaptureService = ScreenCaptureService()
-        self.customVocabularyService = CustomVocabularyService.shared
 
         if let savedPromptsData = UserDefaults.standard.data(forKey: "customPrompts"),
             let decodedPrompts = try? JSONDecoder().decode([CustomPrompt].self, from: savedPromptsData)
@@ -56,6 +52,7 @@ class AIEnhancementService: ObservableObject {
             self.customPrompts = []
         }
 
+        migratePromptsIfNeeded()
         repairModePromptSelections()
 
         NotificationCenter.default.addObserver(
@@ -84,7 +81,7 @@ class AIEnhancementService: ObservableObject {
         guard let provider = configuration.provider else { return false }
 
         if provider == .voiceInkRefine {
-            return aiService.voiceInkRefineService.isAvailableInModes
+            return VoiceInkRefineService.service(named: configuration.modelName)?.isAvailableInModes ?? false
         }
 
         guard configuration.prompt != nil else { return false }
@@ -111,28 +108,29 @@ class AIEnhancementService: ObservableObject {
         lastRequestTime = Date()
     }
 
-    private func getSystemMessage(
+    private static let maxPromptVocabularyTerms = 500
+
+    /// The data: a tagged box for each context the prompt refers to, then the transcript.
+    private func getUserMessage(
+        text: String,
         prompt: CustomPrompt,
-        configuration: EnhancementRuntimeConfiguration,
-        contextSnapshot: RecordingContextSnapshot?
-    ) async -> String {
-        lastCapturedClipboard = contextSnapshot?.clipboardText
-        screenCaptureService.lastCapturedText = contextSnapshot?.screenText
-        return vocoContext.systemMessage(
-            prompt: prompt,
-            configuration: configuration,
-            contextSnapshot: contextSnapshot,
-            customVocabulary: customVocabularyService.getCustomVocabulary(from: modelContext),
-            clipboardText: lastCapturedClipboard,
-            screenText: screenCaptureService.lastCapturedText,
-            modelContext: modelContext
-        )
+        contextSnapshot: RecordingContextSnapshot?,
+        vocabulary: RecordingVocabulary
+    ) -> String {
+        var context: [PromptVariable: String] = [:]
+        context[.selectedText] = contextSnapshot?.selectedText
+        context[.clipboard] = contextSnapshot?.clipboardText
+        context[.screen] = contextSnapshot?.screenText
+        context[.vocabulary] = vocabulary.terms.prefix(Self.maxPromptVocabularyTerms).joined(separator: "\n")
+
+        return PromptVariable.userMessage(transcript: text, referencing: prompt.variables, context: context)
     }
 
     func makeRequest(
         text: String,
         configuration: EnhancementRuntimeConfiguration,
         contextSnapshot: RecordingContextSnapshot? = nil,
+        vocabulary: RecordingVocabulary? = nil,
         systemMessageOverride: String? = nil,
         userMessageOverride: String? = nil
     ) async throws -> (text: String, systemMessage: String?, userMessage: String?) {
@@ -144,20 +142,27 @@ class AIEnhancementService: ObservableObject {
             throw EnhancementError.notConfigured
         }
 
-        if systemMessageOverride == nil && userMessageOverride == nil && text.isEmpty {
+        guard !text.isEmpty else {
             return ("", nil, nil)
         }
 
-        if systemMessageOverride == nil && userMessageOverride == nil && provider == .voiceInkRefine {
+        if provider == .voiceInkRefine {
             do {
-                let result = try await aiService.enhanceWithVoiceInkRefine(transcript: text)
+                let result = try await aiService.enhanceWithVoiceInkRefine(
+                    transcript: text,
+                    modelName: configuration.modelName
+                )
                 let filteredResult = AIEnhancementOutputFilter.filter(
                     result.trimmingCharacters(in: .whitespacesAndNewlines)
                 )
                 guard !filteredResult.isEmpty else {
                     throw EnhancementError.enhancementFailed
                 }
-                return (filteredResult, nil, text)
+                return (
+                    filteredResult,
+                    nil,
+                    text
+                )
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -165,23 +170,29 @@ class AIEnhancementService: ObservableObject {
             }
         }
 
-        let formattedText = userMessageOverride ?? "\n<USER_MESSAGE>\n\(text)\n</USER_MESSAGE>"
+        let modelName = configuration.modelName ?? provider.defaultModel
+        let formattedText: String
         let systemMessage: String
         if let systemMessageOverride {
             systemMessage = systemMessageOverride
+            formattedText = userMessageOverride ?? "\n<USER_MESSAGE>\n\(text)\n</USER_MESSAGE>"
         } else {
-            guard let prompt = configuration.prompt else {
-                throw EnhancementError.notConfigured
-            }
-            systemMessage = await getSystemMessage(
-                prompt: prompt,
-                configuration: configuration,
-                contextSnapshot: contextSnapshot
+            guard let prompt = configuration.prompt else { throw EnhancementError.notConfigured }
+            let prepared = vocabulary ?? CustomVocabularyService.shared.loadSavedVocabulary(from: modelContext)
+            formattedText = userMessageOverride ?? getUserMessage(
+                text: text, prompt: prompt, contextSnapshot: contextSnapshot, vocabulary: prepared
+            )
+            lastCapturedClipboard = contextSnapshot?.clipboardText
+            lastCapturedScreen = contextSnapshot?.screenText
+            systemMessage = vocoContext.systemMessage(
+                prompt: prompt, configuration: configuration, contextSnapshot: contextSnapshot,
+                customVocabulary: prompt.uses(.vocabulary) ? "" : prepared.terms.joined(separator: ", "),
+                clipboardText: lastCapturedClipboard, screenText: lastCapturedScreen,
+                modelContext: modelContext
             )
         }
         lastSystemMessageSent = systemMessage
         lastUserMessageSent = formattedText
-        let modelName = configuration.modelName ?? provider.defaultModel
 
         if provider != .openRouter, provider != .ollama, provider != .localCLI {
             try await waitForRateLimit()
@@ -194,7 +205,8 @@ class AIEnhancementService: ObservableObject {
                 messages: [.user(formattedText)],
                 systemPrompt: systemMessage,
                 localUserPrompt: formattedText,
-                timeout: requestTimeout
+                timeout: requestTimeout,
+                retryOnTimeout: EnhancementRequestSettings.retryOnTimeout
             )
             if let openRouterCompletion = completion.openRouterCompletion {
                 let routedProvider = openRouterCompletion.provider ?? "unknown"
@@ -207,7 +219,7 @@ class AIEnhancementService: ObservableObject {
             let filteredResult = AIEnhancementOutputFilter.filter(
                 completion.text.trimmingCharacters(in: .whitespacesAndNewlines)
             )
-            guard provider == .ollama || provider == .localCLI || !filteredResult.isEmpty else {
+            guard !filteredResult.isEmpty else {
                 throw EnhancementError.enhancementFailed
             }
             return (
@@ -260,6 +272,25 @@ class AIEnhancementService: ObservableObject {
         }
     }
 
+    func captureScreenContext() async {
+        guard CGPreflightScreenCaptureAccess() else {
+            return
+        }
+
+        lastCapturedScreen = await screenCaptureService.captureAndExtractText()
+        objectWillChange.send()
+    }
+
+    func captureClipboardContext() {
+        lastCapturedClipboard = NSPasteboard.general.string(forType: .string)
+    }
+
+    func clearCapturedContexts() {
+        lastCapturedClipboard = nil
+        lastCapturedScreen = nil
+        vocoContext.clear()
+    }
+
     private var retryOnTimeout: Bool {
         EnhancementRequestSettings.retryOnTimeout
     }
@@ -268,9 +299,10 @@ class AIEnhancementService: ObservableObject {
         text: String,
         configuration: EnhancementRuntimeConfiguration,
         contextSnapshot: RecordingContextSnapshot? = nil,
+        vocabulary: RecordingVocabulary? = nil,
         systemMessageOverride: String? = nil,
         userMessageOverride: String? = nil,
-        maxAttempts: Int = EnhancementRequestSettings.maximumAttempts,
+        maxAttempts: Int = 3,
         initialDelay: TimeInterval = 1.0
     ) async throws -> (text: String, systemMessage: String?, userMessage: String?) {
         var retries = 0
@@ -282,6 +314,7 @@ class AIEnhancementService: ObservableObject {
                     text: text,
                     configuration: configuration,
                     contextSnapshot: contextSnapshot,
+                    vocabulary: vocabulary,
                     systemMessageOverride: systemMessageOverride,
                     userMessageOverride: userMessageOverride
                 )
@@ -346,57 +379,44 @@ class AIEnhancementService: ObservableObject {
     func enhance(
         _ text: String,
         configuration: EnhancementRuntimeConfiguration,
-        contextSnapshot: RecordingContextSnapshot? = nil
+        contextSnapshot: RecordingContextSnapshot? = nil,
+        vocabulary: RecordingVocabulary? = nil
     ) async throws -> AIEnhancementResult {
+        let preparedVocabulary = vocabulary ?? CustomVocabularyService.shared.loadSavedVocabulary(from: modelContext)
         let startTime = Date()
+        let promptName = configuration.prompt?.title
+
         do {
-            return try await VocoEnhancementRequester.enhance(
-                self,
+            let requestResult = try await makeRequestWithRetry(
                 text: text,
                 configuration: configuration,
-                contextSnapshot: contextSnapshot
+                contextSnapshot: contextSnapshot,
+                vocabulary: preparedVocabulary
+            )
+            let endTime = Date()
+            let duration = endTime.timeIntervalSince(startTime)
+            return AIEnhancementResult(
+                text: requestResult.text,
+                duration: duration,
+                promptName: promptName,
+                systemMessage: requestResult.systemMessage,
+                userMessage: requestResult.userMessage
             )
         } catch {
+            let errorDescription = EnhancementFailureFormatter.description(for: error)
             let providerName = configuration.provider?.rawValue ?? "Unconfigured"
             let modelName = configuration.modelName ?? configuration.provider?.defaultModel ?? "Unconfigured"
             let duration = Date().timeIntervalSince(startTime)
             logger.error(
-                "Enhancement failed provider=\(providerName, privacy: .public) model=\(modelName, privacy: .public) duration=\(duration, format: .fixed(precision: 3), privacy: .public)s errorType=\(String(describing: type(of: error)), privacy: .public)"
+                "Enhancement failed provider=\(providerName, privacy: .public) model=\(modelName, privacy: .public) duration=\(duration, format: .fixed(precision: 3), privacy: .public)s: \(errorDescription, privacy: .public)"
             )
             throw error
         }
     }
 
-    func captureScreenContext() async {
-        guard CGPreflightScreenCaptureAccess() else {
-            return
-        }
-
-        guard await screenCaptureService.captureAndExtractText() != nil else { return }
-        objectWillChange.send()
-    }
-
-    func captureClipboardContext() {
-        lastCapturedClipboard = NSPasteboard.general.string(forType: .string)
-    }
-
-    func clearCapturedContexts() {
-        lastCapturedClipboard = nil
-        screenCaptureService.lastCapturedText = nil
-        vocoContext.clear()
-    }
-
     @discardableResult
-    func addPrompt(
-        title: String,
-        promptText: String,
-        useSystemInstructions: Bool = true
-    ) -> CustomPrompt {
-        let newPrompt = CustomPrompt(
-            title: title,
-            promptText: promptText,
-            useSystemInstructions: useSystemInstructions
-        )
+    func addPrompt(title: String, promptText: String) -> CustomPrompt {
+        let newPrompt = CustomPrompt(title: title, promptText: promptText)
         customPrompts.append(newPrompt)
         return newPrompt
     }
@@ -420,11 +440,11 @@ class AIEnhancementService: ObservableObject {
         var didUpdateModes = false
 
         for index in updatedConfigurations.indices {
-            if updatedConfigurations[index].selectedAIProvider == AIProvider.voiceInkRefine.rawValue {
-                if updatedConfigurations[index].selectedAIModel != VoiceInkRefineService.modelName {
-                    updatedConfigurations[index].selectedAIModel = VoiceInkRefineService.modelName
-                    didUpdateModes = true
-                }
+            if updatedConfigurations[index].selectedAIProvider == AIProvider.voiceInkRefine.rawValue,
+                VoiceInkRefineService.service(named: updatedConfigurations[index].selectedAIModel) == nil
+            {
+                updatedConfigurations[index].selectedAIModel = VoiceInkRefineService.defaultModelName
+                didUpdateModes = true
             }
 
             let selectedPrompt = updatedConfigurations[index].selectedPrompt
@@ -453,7 +473,6 @@ class AIEnhancementService: ObservableObject {
 }
 
 enum EnhancementError: Error {
-    case enhancementDisabled
     case notConfigured
     case invalidResponse
     case enhancementFailed
@@ -468,8 +487,6 @@ enum EnhancementError: Error {
 extension EnhancementError: LocalizedError {
     var errorDescription: String? {
         switch self {
-        case .enhancementDisabled:
-            return "AI Enhancement is disabled."
         case .notConfigured:
             return String(localized: "AI provider not configured. Please check your API key.")
         case .invalidResponse:

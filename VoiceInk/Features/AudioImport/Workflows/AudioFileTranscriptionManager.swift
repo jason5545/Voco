@@ -143,9 +143,7 @@ class AudioTranscriptionManager: ObservableObject {
             let accessing = item.url.startAccessingSecurityScopedResource()
             defer { if accessing { item.url.stopAccessingSecurityScopedResource() } }
 
-            let recordingsDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("com.prakashjoshipax.VoiceInk")
-                .appendingPathComponent("Recordings")
+            let recordingsDirectory = AppDirectories.recordings
 
             let fileName = "transcribed_\(UUID().uuidString).wav"
             let permanentURL = recordingsDirectory.appendingPathComponent(fileName)
@@ -156,8 +154,9 @@ class AudioTranscriptionManager: ObservableObject {
             // Phase: Transcribing
             item.status = .processing(phase: .transcribing)
             let transcriptionStart = Date()
+            let vocabulary = CustomVocabularyService.shared.loadSavedVocabulary(from: modelContext)
             let requestContext = VocoASRRequestContext(
-                base: transcriptionConfiguration.requestContext,
+                base: transcriptionConfiguration.requestContext.withVocabulary(vocabulary),
                 usesQwen3AudioAdapter: false
             )
             var text = try await serviceRegistry.transcribe(
@@ -167,14 +166,14 @@ class AudioTranscriptionManager: ObservableObject {
             )
             let rawASRText = text
             let transcriptionDuration = Date().timeIntervalSince(transcriptionStart)
-            text = TranscriptionOutputFilter.filter(text)
+            text = TranscriptionOutputFilter.filter(text, language: transcriptionConfiguration.language)
             text = text.trimmingCharacters(in: .whitespacesAndNewlines)
 
             let modeMetadata = transcriptionConfiguration.metadata
             let formattingConfiguration = ModeRuntimeResolver.transcriptionFormattingConfiguration(mode: mode)
 
             if formattingConfiguration.isTextFormattingEnabled {
-                text = ParagraphFormatter.format(text)
+                text = ParagraphFormatter.format(text, keepingLineBreaks: currentModel.provider == .speechify)
             }
 
             let cleanedText = TranscriptionOutputFilter.applyCleanupPreferences(
@@ -305,6 +304,7 @@ class AudioTranscriptionManager: ObservableObject {
                 )
             }
 
+            transcription.transcriptionStatus = TranscriptionStatus.completed.rawValue
             modelContext.insert(transcription)
             try modelContext.save()
             NotificationCenter.default.post(name: .transcriptionCreated, object: transcription)

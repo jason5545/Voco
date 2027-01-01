@@ -20,7 +20,7 @@ struct OnboardingPermissionsScreen: View {
             stage: .permissions,
             contentMaxWidth: contentMaxWidth
         ) {
-            permissionList
+            permissionCard
         } bottomBar: {
             OnboardingBottomBar(
                 leadingTitle: "Recheck",
@@ -32,17 +32,23 @@ struct OnboardingPermissionsScreen: View {
         }
     }
 
-    private var permissionList: some View {
-        VStack(spacing: 10) {
-            ForEach(OnboardingPermissionKind.allCases) { permission in
+    private var permissionCard: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(OnboardingPermissionKind.allCases.enumerated()), id: \.element) { index, permission in
+                if index > 0 {
+                    Divider()
+                        .padding(.leading, 60)
+                }
+
                 PermissionStepRow(
                     stepNumber: stepNumber(permission),
-                    descriptor: permission.descriptor,
+                    permission: permission,
                     status: status(permission),
                     isActive: !isComplete && activePermission == permission,
                     isLocked: isLocked(permission),
                     showsRestartHint: permission == .screenRecording && hasRequestedScreenRecording
                         && !status(.screenRecording).isGranted,
+                    guidance: permission == .accessibility ? ControlPermission.statusNote : nil,
                     actionTitle: actionTitle(permission),
                     onSelect: {
                         guard !isLocked(permission) else { return }
@@ -55,5 +61,6 @@ struct OnboardingPermissionsScreen: View {
                 )
             }
         }
+        .appGroupedCard()
     }
 }

@@ -1,5 +1,9 @@
 import Foundation
 
+extension Notification.Name {
+    static let autoLearnReviewStateChanged = Notification.Name("AutoLearnReviewStateChanged")
+}
+
 enum AutoLearnTextNormalizer {
     /// Produces a comparison-only representation of text exposed by editable
     /// web controls. The original field value remains untouched for anchoring.
@@ -52,6 +56,7 @@ struct AutoLearnReviewCandidate: Sendable {
     let candidateID: UUID
     let originalText: String
     let correctedText: String
+    var observationID: UUID? = nil
 }
 
 enum AutoLearnReviewAction: String, Codable, Sendable {
@@ -66,26 +71,50 @@ struct AutoLearnReviewDecision: Sendable {
     let learningAction: AutoLearnReviewAction
     let incorrectTextToReplace: String?
     let correctedVocabularyTerm: String?
+    var aiReviewConfigurationID: String? = nil
 }
 
-enum AutoLearnUnresolvedReason: String, Sendable {
-    case missingDecision
-    case conflictingDecisions
-    case missingRequiredActionValues
-    case invalidRequiredActionValues
+enum AutoLearnSuggestionLimiter {
+    static func limit(_ decisions: [AutoLearnReviewDecision], candidates: [AutoLearnReviewCandidate])
+        -> [AutoLearnReviewDecision] {
+        let observations = Dictionary(candidates.map {
+            ($0.candidateID, $0.observationID ?? $0.candidateID)
+        }, uniquingKeysWith: { first, _ in first })
+        var targetsByObservation: [UUID: Set<String>] = [:]
+        return decisions.filter { decision in
+            guard let target = decision.correctedVocabularyTerm else { return false }
+            let observation = observations[decision.candidateID] ?? decision.candidateID
+            let key = WordReplacementVariants.destinationKey(for: target)
+            var targets = targetsByObservation[observation, default: []]
+            guard targets.contains(key) || targets.count < AutoLearnLimits.maximumSuggestionsPerObservation else { return false }
+            targets.insert(key)
+            targetsByObservation[observation] = targets
+            return true
+        }
+    }
 }
 
-struct AutoLearnUnresolvedReview: Sendable {
-    let candidateID: UUID
-    let reason: AutoLearnUnresolvedReason
-    let learningAction: AutoLearnReviewAction?
-    let incorrectTextToReplace: String?
-    let correctedVocabularyTerm: String?
-}
+struct AutoLearnSuggestion: Identifiable, Equatable, Sendable {
+    struct Original: Identifiable, Equatable, Sendable {
+        let id: UUID
+        let text: String
+        var originalContext: String? = nil
+        var correctedContext: String? = nil
+        var aiReviewConfigurationID: String? = nil
+    }
 
-struct AutoLearnReviewResult: Sendable {
-    let reviewDecisions: [AutoLearnReviewDecision]
-    let unresolvedReviews: [AutoLearnUnresolvedReview]
+    let replacementText: String
+    let originals: [Original]
+
+    var id: String { replacementText }
+    var originalIDs: Set<UUID> { Set(originals.map(\.id)) }
+
+    var isValid: Bool {
+        !originals.isEmpty && originals.allSatisfy {
+            AutoLearnReviewEligibility.accepts(source: $0.text, destination: replacementText,
+                aiReviewConfigurationID: $0.aiReviewConfigurationID)
+        }
+    }
 }
 
 struct AutoLearnReviewProposal: Codable, Identifiable, Sendable {
@@ -96,79 +125,6 @@ struct AutoLearnReviewProposal: Codable, Identifiable, Sendable {
     let learningAction: AutoLearnReviewAction
     let incorrectTextToReplace: String?
     let correctedVocabularyTerm: String?
-
-    var addsReplacement: Bool {
-        learningAction == .addReplacementAndVocabulary || learningAction == .addReplacementOnly
-    }
-
-    var addsVocabulary: Bool {
-        learningAction == .addReplacementAndVocabulary || learningAction == .addVocabularyOnly
-    }
-
-    var reviewCandidate: AutoLearnReviewCandidate {
-        AutoLearnReviewCandidate(
-            candidateID: candidateID,
-            originalText: originalText,
-            correctedText: correctedText
-        )
-    }
-
-    var reviewDecision: AutoLearnReviewDecision {
-        AutoLearnReviewDecision(
-            candidateID: candidateID,
-            learningAction: learningAction,
-            incorrectTextToReplace: incorrectTextToReplace,
-            correctedVocabularyTerm: correctedVocabularyTerm
-        )
-    }
-}
-
-struct AutoLearnReviewSelection: Sendable {
-    let proposalID: UUID
-    let includesReplacement: Bool
-    let includesVocabulary: Bool
-    let incorrectTextToReplace: String?
-    let correctedVocabularyTerm: String
-}
-
-struct AutoLearnMutationSummary: Sendable {
-    let createdCount: Int
-    let updatedCount: Int
-    let vocabularyCount: Int
-    let learnedCorrections: [AutoLearnAppliedCorrection]
-
-    var hasChanges: Bool {
-        createdCount > 0 || updatedCount > 0 || vocabularyCount > 0
-    }
-
-    static let empty = AutoLearnMutationSummary(
-        createdCount: 0,
-        updatedCount: 0,
-        vocabularyCount: 0,
-        learnedCorrections: []
-    )
-}
-
-struct AutoLearnAppliedCorrection: Sendable {
-    let incorrectTextToReplace: String
-    let correctedVocabularyTerm: String
-    let replacementSourceWasAdded: Bool
-    let vocabularyCreationDate: Date?
-}
-
-enum AutoLearnReviewSchedule: String, CaseIterable, Identifiable {
-    case immediately
-    case manually
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .immediately: String(localized: "Immediately")
-        case .manually: String(localized: "Manually")
-        }
-    }
-
 }
 
 enum AutoLearnLimits {
@@ -177,19 +133,13 @@ enum AutoLearnLimits {
     static let focusChangeGraceNanoseconds: UInt64 = 250_000_000
     static let accessibilityTimeoutSeconds: Float = 0.20
     static let captureAccessibilityTimeoutSeconds: Float = 0.10
-    static let maximumFieldUTF16Length = 100_000
     static let maximumPastedCharacters = 12_000
     static let maximumDiffSegments = 2_048
-    static let maximumCandidateCharacters = 256
+    static let maximumCandidateCharacters = 64
+    static let maximumSuggestionsPerObservation = 3
     static let maximumCandidateSegments = 24
     static let reviewContextSegmentsPerSide = 3
     static let maximumUnspacedCandidateCharacters = 32
-    static let maximumReviewBatchCandidates = 100
-}
-
-enum AutoLearnProviderPolicy {
-    static func isSupported(_ provider: AIProvider) -> Bool {
-        provider.supportsEnhancement
-            && provider != .voiceInkRefine
-    }
+    /// An edit newer than this when the text is sent may miss its last keystrokes.
+    static let minimumSettledEditSeconds: TimeInterval = 0.25
 }

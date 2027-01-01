@@ -159,7 +159,7 @@ class FluidAudioModelManager: ObservableObject {
         case .parakeetUnified:
             let directory = cacheDirectory(for: modelName)
             return Self.parakeetUnifiedRequiredFiles.allSatisfy {
-                FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+                Self.modelFileIsReady(at: directory.appendingPathComponent($0))
             }
         case .parakeet(let version):
             return AsrModels.modelsExist(at: cacheDirectory(for: version), version: version)
@@ -205,7 +205,7 @@ class FluidAudioModelManager: ObservableObject {
         activeNetworkProgressIDs[modelName] = downloadID
         downloadStatuses[modelName] = FluidAudioDownloadStatus(
             fractionCompleted: 0.0,
-            message: "Preparing FluidAudio download..."
+            message: String(localized: "Preparing FluidAudio download...")
         )
         defer {
             clearDownloadStatus(for: modelName, downloadID: downloadID)
@@ -230,8 +230,6 @@ class FluidAudioModelManager: ObservableObject {
         let progressHandler: ProgressHandler = { progress in
             progressContinuation.yield(progress)
         }
-        var preserveModelFiles = false
-
         do {
             switch Self.modelKind(for: modelName) {
             case .parakeetUnified:
@@ -243,20 +241,19 @@ class FluidAudioModelManager: ObservableObject {
                     progressHandler: Self.downloadOnlyProgressHandler(forwarding: progressHandler)
                 )
                 try Task.checkCancellation()
-                preserveModelFiles = true
                 beginModelPreparation(for: modelName, downloadID: downloadID)
                 try await Self.optimizeParakeetUnifiedRealtimeModel()
                 try Task.checkCancellation()
                 try await Self.optimizeParakeetUnifiedBatchModel()
                 try Task.checkCancellation()
             case .nemotron(let variant):
+                Self.removeIncompleteNemotronFiles(in: Self.nemotronCacheDirectory(for: variant))
                 let modelDirectory = try await StreamingNemotronMultilingualAsrManager.downloadVariant(
                     languageCode: variant.downloadLanguageCode,
                     chunkMs: Self.nemotronChunkMs,
                     progressHandler: progressHandler
                 )
                 try Task.checkCancellation()
-                preserveModelFiles = true
                 beginModelPreparation(for: modelName, downloadID: downloadID)
                 let manager = StreamingNemotronMultilingualAsrManager()
                 do {
@@ -272,7 +269,6 @@ class FluidAudioModelManager: ObservableObject {
                     throw AsrModelsError.loadingFailed("Unsupported Parakeet model version.")
                 }
                 let cacheDirectory = AsrModels.defaultCacheDirectory(for: version)
-                preserveModelFiles = AsrModels.modelsExist(at: cacheDirectory, version: version)
                 try await ModelHub.download(
                     repo,
                     to: cacheDirectory.deletingLastPathComponent(),
@@ -280,7 +276,6 @@ class FluidAudioModelManager: ObservableObject {
                     additionalModelNames: [ModelNames.ASR.vocabularyFile],
                     progressHandler: Self.downloadOnlyProgressHandler(forwarding: progressHandler)
                 )
-                preserveModelFiles = true
                 try Task.checkCancellation()
                 try await ModelHub.download(
                     .vad,
@@ -301,9 +296,7 @@ class FluidAudioModelManager: ObservableObject {
             modelStateRevision += 1
         } catch {
             if error is CancellationError || Task.isCancelled {
-                if !preserveModelFiles {
-                    try? FileManager.default.removeItem(at: cacheDirectory(for: model))
-                }
+                // FluidAudio validates and resumes partial downloads on the next attempt.
                 modelStateRevision += 1
             } else {
                 logger.error("❌ FluidAudio download failed for \(modelName, privacy: .public): \(error, privacy: .public)")
@@ -404,40 +397,87 @@ class FluidAudioModelManager: ObservableObject {
             .union([parakeetUnifiedStreamingEncoderFile])
     }
 
+    // FluidAudio validates and repairs the VAD model when loading it.
     nonisolated private static func vadModelFilesExist() -> Bool {
         let directory = fluidAudioModelsRootDirectory()
             .appendingPathComponent(Repo.vad.folderName, isDirectory: true)
         return ModelNames.VAD.requiredModels.allSatisfy {
-            FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent($0)
-                    .appendingPathComponent("coremldata.bin").path
-            )
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+        }
+    }
+
+    // Core ML crashes instead of throwing on incomplete models.
+    nonisolated private static func modelFileIsReady(at url: URL) -> Bool {
+        let fileManager = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return false }
+        guard url.pathExtension == "mlmodelc" else { return true }
+        let requiredFiles = ["coremldata.bin", "model.mil", "weights/weight.bin"]
+        guard isDirectory.boolValue,
+            requiredFiles.allSatisfy({ fileIsNotEmpty(at: url.appendingPathComponent($0)) }),
+            let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: nil)
+        else { return false }
+
+        for case let file as URL in enumerator where file.pathExtension == "partial" {
+            return false
+        }
+        return true
+    }
+
+    nonisolated private static func fileIsNotEmpty(at url: URL) -> Bool {
+        let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        return (size ?? 0) > 0
+    }
+
+    nonisolated private static func compiledModels(in directory: URL) -> [URL] {
+        let contents = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        return (contents ?? []).filter { $0.pathExtension == "mlmodelc" }
+    }
+
+    // FluidAudio skips the download while metadata.json exists.
+    nonisolated private static func removeIncompleteNemotronFiles(in directory: URL) {
+        let brokenModels = compiledModels(in: directory).filter { !modelFileIsReady(at: $0) }
+        let metadataFiles = [
+            ModelNames.NemotronMultilingualStreaming.metadata,
+            ModelNames.NemotronMultilingualStreaming.tokenizer,
+        ].map { directory.appendingPathComponent($0) }
+
+        for url in brokenModels + metadataFiles {
+            try? FileManager.default.removeItem(at: url)
         }
     }
 
     nonisolated private static func nemotronRequiredFilesExist(in directory: URL) -> Bool {
+        guard compiledModels(in: directory).allSatisfy({ modelFileIsReady(at: $0) }) else { return false }
+
         let requiredFiles = [
             ModelNames.NemotronMultilingualStreaming.metadata,
             ModelNames.NemotronMultilingualStreaming.tokenizer,
-            ModelNames.NemotronMultilingualStreaming.encoderFile,
         ]
 
         let requiredFilesExist = requiredFiles.allSatisfy {
-            FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+            modelFileIsReady(at: directory.appendingPathComponent($0))
         }
         guard requiredFilesExist else { return false }
+
+        // Newer downloads ship encoder_v2 instead of encoder; FluidAudio loads either.
+        let hasEncoder = [
+            ModelNames.NemotronMultilingualStreaming.encoderV2File,
+            ModelNames.NemotronMultilingualStreaming.encoderFile,
+        ].contains { modelFileIsReady(at: directory.appendingPathComponent($0)) }
+        guard hasEncoder else { return false }
 
         let hasFusedDecoder = [
             "decoder_joint_argmax.mlmodelc",
             "decoder_joint_noencproj.mlmodelc",
             "decoder_joint.mlmodelc",
-        ].contains { FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path) }
+        ].contains { modelFileIsReady(at: directory.appendingPathComponent($0)) }
         let hasBareDecoderAndJoint =
-            FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent(ModelNames.NemotronMultilingualStreaming.decoderFile).path
+            modelFileIsReady(
+                at: directory.appendingPathComponent(ModelNames.NemotronMultilingualStreaming.decoderFile)
             )
-            && FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent(ModelNames.NemotronMultilingualStreaming.jointFile).path
+            && modelFileIsReady(
+                at: directory.appendingPathComponent(ModelNames.NemotronMultilingualStreaming.jointFile)
             )
 
         return hasFusedDecoder || hasBareDecoderAndJoint

@@ -1,4 +1,19 @@
 import SwiftUI
+import Combine
+import SwiftData
+
+struct AutoLearnSectionHeader: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Auto Learn")
+            InfoTip(
+                "VoiceInk learns from corrections you make to dictated text.",
+                learnMoreURL: DocsLink.autoLearnDictionary
+            )
+            .accessibilityLabel("Learn about Dictionary Auto Learn")
+        }
+    }
+}
 
 private struct DictionaryTransferAlert: Identifiable {
     let id = UUID()
@@ -10,111 +25,141 @@ struct DictionarySettingsPanel: View {
     @Environment(\.modelContext) private var modelContext
 
     let onDismiss: () -> Void
-    let onReviewNow: () -> Void
     @AppStorage(AutoLearnSettings.isEnabledKey) private var isAutoLearnDictionaryEnabled = true
-    @AppStorage(AutoLearnSettings.reviewScheduleKey)
-    private var reviewScheduleRawValue = AutoLearnReviewSchedule.immediately.rawValue
-    @State private var pendingCorrectionCount = 0
+    @AppStorage(AutoLearnSettings.minimumCorrectionsKey) private var minimumCorrections = AutoLearnSettings.defaultMinimumCorrections
+    @AppStorage(AutoLearnSettings.hasFailureKey) private var hasAutoLearnFailure = false
+    @AppStorage(AutoLearnSettings.failureMessageKey) private var autoLearnFailureMessage = ""
+    @AppStorage(AutoLearnSettings.reviewerProviderKey) private var reviewerProvider = ""
+    @AppStorage(AutoLearnSettings.reviewerModelKey) private var reviewerModel = ""
+    @AppStorage(AutoLearnSettings.aiReviewModeKey) private var aiReviewMode = AutoLearnSettings.AIReviewMode.automatic
+    @AppStorage(ScreenVocabularySettings.isEnabledKey) private var isScreenVocabularyEnabled = false
+    @StateObject private var reviewerAIService = AIService()
+    @State private var pendingReviewCount = 0
+    @State private var isBackgroundReviewing = false
+    @State private var isRequestingReview = false
+    @State private var reviewError: String?
+    @State private var reviewCompleted = false
+    @State private var learnedReplacementCount: Int?
     @State private var pendingImport: DictionaryImportPayload?
     @State private var transferAlert: DictionaryTransferAlert?
+    @State private var dataHealth = AutoLearnDataHealth()
+    @State private var isCheckingData = false
+    @State private var needsDataCheck = false
+    @State private var isRepairingData = false
+    @State private var showRepairConfirmation = false
+    @State private var repairError: String?
+    @State private var reviewerConfigurationDebounceTask: Task<Void, Never>?
+    @State private var hasUnreconciledReviewerConfiguration = false
 
     var body: some View {
         QuickPanelScaffold {
-            Form {
-                Section {
+            SettingsPanelContent(topInset: 76) {
+                SettingsSection {
                     LabeledContent("Quick Add to Dictionary") {
                         ShortcutRecorder(action: .quickAddToDictionary)
                             .controlSize(.small)
                     }
+                    .searchAnchor(.quickAddToDictionary)
                 } header: {
                     Text("Shortcut")
                 }
 
                 if VocoAutoLearnPolicy.isEnabled {
-                    Section {
-                        Toggle("Auto-Learn Dictionary", isOn: $isAutoLearnDictionaryEnabled)
-                            .onChange(of: isAutoLearnDictionaryEnabled) { _, isEnabled in
-                                Task {
-                                    await AutoLearnService.shared.settingDidChange(isEnabled: isEnabled)
-                                }
-                            }
-
-                        if isAutoLearnDictionaryEnabled {
-                            AutoLearnModelSelectionView()
-
-                            LabeledContent {
-                                Picker("", selection: $reviewScheduleRawValue) {
-                                    ForEach(AutoLearnReviewSchedule.allCases) { schedule in
-                                        Text(schedule.title).tag(schedule.rawValue)
-                                    }
-                                }
-                                .labelsHidden()
-                                .onChange(of: reviewScheduleRawValue) { _, _ in
-                                    Task {
-                                        await AutoLearnService.shared.reviewScheduleDidChange()
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text("Review corrections")
-                                    InfoTip(
-                                        "Choose when saved corrections are sent to your AI provider. Manual review keeps them local until you select Review Now."
-                                    )
-                                }
-                            }
-
-                            LabeledContent("Corrections to review") {
-                                Text("\(pendingCorrectionCount)")
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Button("Review Now") {
-                                onReviewNow()
-                            }
-                            .disabled(pendingCorrectionCount == 0)
-                        }
+                    autoLearnSection
+                } else {
+                    SettingsSection {
+                        Toggle("Use Names on Screen", isOn: $isScreenVocabularyEnabled)
+                            .searchAnchor(.screenVocabulary)
                     } header: {
-                        AutoLearnSectionHeader()
+                        Text("Vocabulary")
                     }
                 }
 
-                Section {
+                SettingsSection {
                     LabeledContent("Export Dictionary") {
                         Button("Export") {
                             exportDictionary()
                         }
                     }
+                    .searchAnchor(.exportDictionary)
 
                     LabeledContent("Import Dictionary") {
                         Button("Import") {
                             chooseDictionaryFile()
                         }
                     }
+                    .searchAnchor(.importDictionary)
                 } header: {
                     Text("Dictionary Data")
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 68, for: .scrollContent)
+            .searchScrollTarget()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } header: {
             panelHeader
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task {
-            await refreshPendingCorrectionCount()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .autoLearnQueueDidChange)) { _ in
-            Task {
-                await refreshPendingCorrectionCount()
+            guard VocoAutoLearnPolicy.isEnabled else { return }
+            await checkAutoLearnData()
+            await refreshPendingReviewState()
+            _ = await reviewerAIService.refreshOllamaAvailability()
+            if isOpenRouterCatalogEmpty {
+                await reviewerAIService.fetchOpenRouterModels()
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .autoLearnReviewProposalsDidChange)
-        ) { _ in
+        .onChange(of: reviewerConfiguration) { _, _ in
+            reviewError = nil
+            reviewCompleted = false
+            reviewerConfigurationDebounceTask?.cancel()
+            hasUnreconciledReviewerConfiguration = true
+            reviewerConfigurationDebounceTask = Task {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard !Task.isCancelled else { return }
+                reconcileReviewerConfiguration()
+            }
+        }
+        .onChange(of: aiReviewMode) { _, _ in
+            reviewError = nil
+            reviewCompleted = false
+            reviewerConfigurationDebounceTask?.cancel()
+            reconcileReviewerConfiguration()
+        }
+        .onDisappear {
+            reviewerConfigurationDebounceTask?.cancel()
+            if hasUnreconciledReviewerConfiguration {
+                reconcileReviewerConfiguration()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .autoLearnReviewStateChanged)
+            .receive(on: RunLoop.main)) { _ in
+            Task { await refreshPendingReviewState() }
+        }
+        .task(id: reviewerProvider) {
+            if let provider = AIProvider(rawValue: reviewerProvider) {
+                await refreshReviewModels(for: provider)
+            }
+        }
+        .onChange(of: hasAutoLearnFailure) { _, failed in
+            if !failed { reviewError = nil }
             Task {
-                await refreshPendingCorrectionCount()
+                if failed { await checkAutoLearnData() }
+                await refreshPendingReviewState()
+            }
+        }
+        .onChange(of: autoLearnFailureMessage) { _, _ in
+            Task { await checkAutoLearnData() }
+        }
+        .alert("Repair Auto-Learn?", isPresented: $showRepairConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Repair", role: .destructive) {
+                Task { await repairAutoLearnData() }
+            }
+        } message: {
+            if dataHealth.resetsDismissals {
+                Text("Repair backs up damaged Auto-Learn data and resets it. Saved dictionary entries are kept. Previously dismissed suggestions may appear again.")
+            } else {
+                Text("Repair backs up damaged Auto-Learn data and resets it. Saved dictionary entries are kept.")
             }
         }
         .sheet(item: $pendingImport) { payload in
@@ -137,32 +182,294 @@ struct DictionarySettingsPanel: View {
         }
     }
 
-    private var panelHeader: some View {
-        HStack(spacing: 12) {
-            Text("Dictionary Settings")
-                .font(.headline)
-                .fontWeight(.semibold)
+    private var autoLearnSection: some View {
+        SettingsSection {
+            Toggle("Auto-Learn Dictionary", isOn: $isAutoLearnDictionaryEnabled)
+                .onChange(of: isAutoLearnDictionaryEnabled) { _, isEnabled in
+                    Task {
+                        await AutoLearnService.shared.settingDidChange(isEnabled: isEnabled)
+                        await checkAutoLearnData()
+                    }
+                }
+                .searchAnchor(.autoLearnDictionary)
 
-            Spacer()
+            if isAutoLearnDictionaryEnabled {
+                aiReviewSetup
+                if !reviewerProvider.isEmpty {
+                    SettingsPicker(
+                        "AI review",
+                        selection: $aiReviewMode,
+                        options: [.automatic, .manual],
+                        title: { $0 == .automatic ? String(localized: "Automatic") : String(localized: "Manual") }
+                    )
+                    .searchAnchor(.aiReview)
+                    pendingReviewControls
+                }
+                if reviewerProvider.isEmpty {
+                    suggestionThresholdPicker
+                }
+            }
 
-            AppIconButton(
-                systemName: "xmark",
-                help: "Close",
-                size: 28,
-                iconSize: 14,
-                cornerRadius: AppTheme.Radius.control,
-                action: onDismiss
-            )
+            // Independent of Auto-Learn: screen names are used per recording and never saved.
+            Toggle(isOn: $isScreenVocabularyEnabled) {
+                HStack(spacing: 4) {
+                    Text("Use Names on Screen")
+                    InfoTip("Fixes misheard names using the names visible on screen while you record.")
+                }
+            }
+            .searchAnchor(.screenVocabulary)
+
+            if dataHealth.needsRepair {
+                Label("Auto-Learn data needs repair.", systemImage: "exclamationmark.triangle")
+                Button("Repair Auto-Learn") { showRepairConfirmation = true }
+                    .disabled(isCheckingData || isRepairingData)
+                if isRepairingData {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel("Repairing Auto-Learn")
+                }
+            } else if isAutoLearnDictionaryEnabled, hasAutoLearnFailure, repairError == nil {
+                Text(autoLearnFailureMessage.isEmpty
+                    ? String(localized: "Auto-Learn is unavailable.") : autoLearnFailureMessage)
+                    .foregroundStyle(.secondary)
+            }
+            if let repairError {
+                Text(repairError).foregroundStyle(AppTheme.Status.error)
+            }
+        } header: {
+            AutoLearnSectionHeader()
         }
-        .padding(.horizontal, 20)
-        .frame(height: QuickPanelMetrics.headerHeight)
+    }
+
+    private var suggestionThresholdPicker: some View {
+        LabeledContent {
+            SettingsMenuPicker(
+                selection: Binding(
+                    get: { AutoLearnSettings.clampedMinimumCorrections(minimumCorrections) },
+                    set: { minimumCorrections = $0 }
+                ),
+                options: [1, 2, 3]
+            ) { count in
+                switch count {
+                case 1: return String(localized: "1 correction")
+                case 2: return String(localized: "2 corrections")
+                default: return String(localized: "3 corrections")
+                }
+            }
+            .onChange(of: minimumCorrections) { _, _ in
+                Task { await AutoLearnService.shared.suggestionThresholdDidChange() }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text("Suggest after")
+                InfoTip("Increase this number to show fewer suggestions. A suggestion appears only after you make the same correction this many times.")
+            }
+        }
+    }
+
+    private var isReviewing: Bool { isBackgroundReviewing || isRequestingReview }
+
+    @MainActor
+    @ViewBuilder
+    private var pendingReviewControls: some View {
+        if pendingReviewCount > 0 || isReviewing {
+            LabeledContent("Pending corrections") {
+                HStack {
+                    Text(pendingReviewCount, format: .number)
+                        .monospacedDigit()
+                    if isReviewing {
+                        ProgressView().controlSize(.small)
+                            .accessibilityLabel("Reviewing corrections")
+                    }
+                    Button {
+                        Task { await reviewPendingCorrections() }
+                    } label: {
+                        if hasAutoLearnFailure || reviewError != nil || aiReviewMode == .automatic {
+                            Text("Retry")
+                        } else {
+                            Text("Review")
+                        }
+                    }
+                    .disabled(isReviewing || isRepairingData || dataHealth.needsRepair)
+                }
+            }
+        }
+        if reviewCompleted {
+            if let learnedReplacementCount {
+                if learnedReplacementCount == 0 {
+                    Label("No new replacements learned", systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Label {
+                        Text("Learned \(learnedReplacementCount) replacements")
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            } else {
+                Label("Review complete", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        if let reviewError, reviewError != autoLearnFailureMessage {
+            Text(reviewError).foregroundStyle(AppTheme.Status.error)
+        }
     }
 
     @MainActor
-    private func refreshPendingCorrectionCount() async {
-        let pending = (try? await AutoLearnService.shared.outstandingReviewCount()) ?? 0
-        let proposals = (try? await AutoLearnService.shared.reviewProposalCount()) ?? 0
-        pendingCorrectionCount = pending + proposals
+    private func refreshPendingReviewState() async {
+        do {
+            let state = try await AutoLearnService.shared.pendingReviewState()
+            pendingReviewCount = state.count
+            isBackgroundReviewing = state.isReviewing
+        } catch {
+            reviewError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func reviewPendingCorrections() async {
+        guard !isRequestingReview else { return }
+        isRequestingReview = true
+        reviewCompleted = false
+        reviewError = nil
+        defer { isRequestingReview = false }
+        do {
+            let learnedCount = try await AutoLearnService.shared.reviewPendingCorrections()
+            learnedReplacementCount = aiReviewMode == .manual ? learnedCount : nil
+            reviewCompleted = true
+        } catch is CancellationError {
+            // Switching providers or disabling Auto-Learn leaves work queued.
+        } catch {
+            reviewError = error.localizedDescription
+        }
+        await refreshPendingReviewState()
+    }
+
+    @MainActor
+    private func reconcileReviewerConfiguration() {
+        hasUnreconciledReviewerConfiguration = false
+        // Reconciliation must survive cancellation of the debounce task.
+        Task {
+            await AutoLearnService.shared.suggestionThresholdDidChange()
+            await refreshPendingReviewState()
+        }
+    }
+
+    private var reviewerConfiguration: AutoLearnSettings.ReviewerSelection {
+        .init(providerName: reviewerProvider, modelName: reviewerModel)
+    }
+
+    private var reviewProviders: [AIProvider] {
+        reviewerAIService.connectedProviders.filter { $0 != .voiceInkRefine }
+    }
+
+    @ViewBuilder
+    private var aiReviewSetup: some View {
+        GroupedAIModelPicker(
+            connectedProviders: reviewProviders,
+            models: { reviewerAIService.availableModels(for: $0) },
+            savedCustomModelID: { reviewerAIService.customModelID(for: $0) },
+            provider: AIProvider(rawValue: reviewerProvider),
+            model: reviewerProvider == AIProvider.localCLI.rawValue ? "" : reviewerModel,
+            onSelect: selectReviewModel,
+            noModelTitle: String(localized: "Local Auto-Learn"),
+            onSelectNoModel: {
+                reviewerModel = ""
+                reviewerProvider = ""
+            }
+        )
+        if let provider = AIProvider(rawValue: reviewerProvider), provider != .voiceInkRefine {
+            if !reviewProviders.contains(provider) {
+                Text("Connect this provider in AI Models to resume Auto-Learn review.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        } else if reviewProviders.isEmpty {
+            Text("Connect a provider in AI Models to enable AI review.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        let providers = refreshableReviewProviders
+        if !providers.isEmpty {
+            Button("Refresh Models") {
+                Task {
+                    for provider in providers { await refreshReviewModels(for: provider) }
+                }
+            }
+        }
+    }
+
+    private var isOpenRouterCatalogEmpty: Bool {
+        reviewProviders.contains(.openRouter) && reviewerAIService.availableModels(for: .openRouter).isEmpty
+    }
+
+    // An empty OpenRouter catalog has no menu entries, so it needs a refresh before it can be selected.
+    private var refreshableReviewProviders: [AIProvider] {
+        [.ollama, .openRouter].filter {
+            $0.rawValue == reviewerProvider || ($0 == .openRouter && isOpenRouterCatalogEmpty)
+        }
+    }
+
+    private func selectReviewModel(_ provider: AIProvider, _ model: String) {
+        // The reviewer needs a model name, even for Local CLI.
+        reviewerModel = provider == .localCLI ? provider.defaultModel : model
+        reviewerProvider = provider.rawValue
+    }
+
+    @MainActor
+    private func refreshReviewModels(for provider: AIProvider) async {
+        switch provider {
+        case .ollama: _ = await reviewerAIService.refreshOllamaAvailability()
+        case .openRouter: await reviewerAIService.fetchOpenRouterModels()
+        default: break
+        }
+    }
+
+    private func checkAutoLearnData() async {
+        guard !isRepairingData else { return }
+        if isCheckingData {
+            needsDataCheck = true
+            return
+        }
+        isCheckingData = true
+        defer { isCheckingData = false }
+        repeat {
+            needsDataCheck = false
+            do {
+                dataHealth = try await AutoLearnService.shared.checkDataHealth()
+                repairError = nil
+            } catch {
+                dataHealth = AutoLearnDataHealth()
+                repairError = error.localizedDescription
+            }
+        } while needsDataCheck && !Task.isCancelled
+    }
+
+    @MainActor
+    private func repairAutoLearnData() async {
+        guard !isRepairingData else { return }
+        isRepairingData = true
+        repairError = nil
+        do {
+            try await AutoLearnService.shared.repairData()
+            isRepairingData = false
+            await checkAutoLearnData()
+        } catch {
+            isRepairingData = false
+            repairError = error.localizedDescription
+        }
+    }
+
+    private var panelHeader: some View {
+        HStack(spacing: 12) {
+            Text("Dictionary Settings")
+                .font(.title3.weight(.semibold))
+
+            Spacer()
+
+            GlassCloseButton(action: onDismiss)
+        }
+        .padding(.horizontal, 20)
+        .frame(height: QuickPanelMetrics.headerHeight)
     }
 
     @MainActor

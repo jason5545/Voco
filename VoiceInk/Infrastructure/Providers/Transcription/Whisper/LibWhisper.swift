@@ -29,6 +29,24 @@ actor WhisperContext {
         }
     }
 
+    /// Keep request settings, inference and result retrieval in one actor operation.
+    func transcribe(samples: [Float], request: TranscriptionRequestContext) throws -> String {
+        try Task.checkCancellation()
+        let previousLanguage = language
+        let previousPrompt = prompt
+        defer {
+            language = previousLanguage
+            prompt = previousPrompt
+        }
+        language = request.language
+        // whisper.cpp tokenizes the prompt and retains its trailing tokens within its own context limit.
+        prompt = [request.prompt ?? "", request.vocabulary?.terms.joined(separator: ", ") ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+        guard fullTranscribe(samples: samples) else { throw VoiceInkEngineError.whisperCoreFailed }
+        try Task.checkCancellation()
+        return getTranscription()
+    }
+
     /// - Parameter useVAD: When `false`, VAD is force-disabled regardless of user setting.
     ///   File transcription passes `false` so no speech is accidentally trimmed.
     func fullTranscribe(samples: [Float], useVAD: Bool = true) -> Bool {
@@ -56,6 +74,21 @@ actor WhisperContext {
         } else {
             promptCString = nil
             params.initial_prompt = nil
+        }
+
+        // whisper.cpp otherwise feeds each 30 s window's decoded text into the next window, so one
+        // repeating window repeats until the end of long recordings. Give the context budget only to
+        // the prompt (plus the <|prev|> token) and repeat it in every window, leaving none for decoded text.
+        params.n_max_text_ctx = 0
+        if let prompt, !prompt.isEmpty {
+            var tokens = [whisper_token](repeating: 0, count: 512)
+            let tokenCount = whisper_tokenize(context, prompt, &tokens, Int32(tokens.count))
+            // A negative count means the prompt needs that many tokens; whisper.cpp keeps its tail.
+            let promptTokenCount = abs(tokenCount)
+            if promptTokenCount > 0 {
+                params.carry_initial_prompt = true
+                params.n_max_text_ctx = promptTokenCount + 1
+            }
         }
 
         params.print_realtime = false

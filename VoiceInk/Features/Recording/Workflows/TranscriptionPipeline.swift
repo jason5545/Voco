@@ -52,6 +52,7 @@ class TranscriptionPipeline {
         transcription: Transcription,
         audioURL: URL,
         transcriptionConfiguration: TranscriptionRuntimeConfiguration,
+        contextStore: RecordingContextSnapshotStore? = nil,
         formattingConfiguration resolveFormattingConfiguration: @escaping () -> TranscriptionFormattingConfiguration,
         session: TranscriptionSession?,
         triggerWordModeSelection: @escaping (String) -> String? = { _ in nil },
@@ -69,6 +70,10 @@ class TranscriptionPipeline {
         onEditModeComplete: ((WordSubstitution?) -> Void)? = nil,
         assistant: AssistantHooks = .inactive
     ) async {
+        let vocabularyPreparation = contextStore?.vocabularyPreparation ?? RecordingVocabularyPreparation(
+            savedVocabulary: isEphemeral ? RecordingVocabulary() : CustomVocabularyService.shared.loadSavedVocabulary(from: modelContext)
+        )
+        defer { vocabularyPreparation.finish() }
         let evidenceBuffer = VocoEvidenceBuffer()
         var shouldCommitEvidence = false
         defer {
@@ -110,7 +115,9 @@ class TranscriptionPipeline {
 
             if !isEphemeral {
                 do {
+                    SessionMetricRecorder.recordOutcome(of: transcription, in: modelContext)
                     try modelContext.save()
+                    DashboardStatsCache.statsDidChange()
                 } catch {
                     logger.error("Failed to save canceled transcription: \(error, privacy: .public)")
                 }
@@ -129,16 +136,18 @@ class TranscriptionPipeline {
             }
             var text: String
             if let session {
-                text = try await session.transcribe(audioURL: audioURL)
+                text = try await session.transcribe(audioURL: audioURL, vocabulary: vocabularyPreparation.current)
             } else {
                 text = try await serviceRegistry.transcribe(
                     audioURL: audioURL,
                     model: model,
-                    context: transcriptionConfiguration.requestContext
+                    context: transcriptionConfiguration.requestContext.withVocabulary(vocabularyPreparation.current)
                 )
             }
             await refreshPrivacy()
-            text = TranscriptionOutputFilter.filter(text)
+            let vocabulary = vocabularyPreparation.finish()
+            let modelOutput = text
+            text = TranscriptionOutputFilter.filter(text, language: transcriptionConfiguration.language)
             if shouldCancel() {
                 await finishCanceledTranscription()
                 return
@@ -168,6 +177,7 @@ class TranscriptionPipeline {
             )
             guard afterASR.shouldContinue else { return }
             text = afterASR.text
+            transcription.rawText = Transcription.storedRawText(modelOutput, processedText: text)
 
             let resolvedEnhancementConfiguration = enhancementConfiguration()
             let resolvedOutputConfiguration = outputConfiguration()
@@ -221,34 +231,42 @@ class TranscriptionPipeline {
 
                     do {
                         let contextSnapshot = await recordingContextSnapshot()
-                        transcription.aiEnhancementModelName =
-                            resolvedEnhancementConfiguration.modelName
-                            ?? resolvedEnhancementConfiguration.provider?.defaultModel
-                        transcription.promptName = resolvedEnhancementConfiguration.prompt?.title
-                        let enhancementResult = try await enhancementService.enhance(
-                            textForAI,
-                            configuration: resolvedEnhancementConfiguration,
-                            contextSnapshot: contextSnapshot
-                        )
-                        transcription.enhancementDuration = enhancementResult.duration
-                        let acceptedText = await vocoProcessor.postEnhancement(
-                            enhancementResult.text,
-                            originalText: text,
-                            transcription: transcription
-                        )
-                        transcription.enhancedText = acceptedText == text ? nil : acceptedText
-                        transcription.promptName =
-                            enhancementResult.promptName ?? resolvedEnhancementConfiguration.prompt?.title
-                        transcription.aiRequestSystemMessage = enhancementResult.systemMessage
-                        transcription.aiRequestUserMessage = enhancementResult.userMessage
-                        finalText = acceptedText
+                        if shouldCancel() || Task.isCancelled {
+                            await finishCanceledTranscription()
+                            return
+                        }
+                        await refreshPrivacy()
+                        if !isEphemeral {
+                            transcription.aiEnhancementModelName =
+                                resolvedEnhancementConfiguration.modelName
+                                ?? resolvedEnhancementConfiguration.provider?.defaultModel
+                            transcription.promptName = resolvedEnhancementConfiguration.prompt?.title
+                            let enhancementResult = try await enhancementService.enhance(
+                                textForAI,
+                                configuration: resolvedEnhancementConfiguration,
+                                contextSnapshot: contextSnapshot,
+                                vocabulary: vocabulary
+                            )
+                            transcription.enhancementDuration = enhancementResult.duration
+                            let acceptedText = await vocoProcessor.postEnhancement(
+                                enhancementResult.text,
+                                originalText: text,
+                                transcription: transcription
+                            )
+                            transcription.enhancedText = acceptedText == text ? nil : acceptedText
+                            transcription.promptName =
+                                enhancementResult.promptName ?? resolvedEnhancementConfiguration.prompt?.title
+                            transcription.aiRequestSystemMessage = enhancementResult.systemMessage
+                            transcription.aiRequestUserMessage = enhancementResult.userMessage
+                            finalText = acceptedText
+                        }
                     } catch {
                         let errorDescription = EnhancementFailureFormatter.description(for: error)
                         let failureMessage = EnhancementFailureFormatter.message(description: errorDescription)
                         transcription.enhancedText = failureMessage
                         responseError = errorDescription
                         await MainActor.run {
-                            NotificationManager.shared.showNotification(
+                            _ = NotificationManager.shared.showNotification(
                                 title: failureMessage,
                                 type: .warning
                             )
@@ -265,23 +283,29 @@ class TranscriptionPipeline {
         } catch {
             let errorDescription = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
 
-            if let nativeAppleError = error as? NativeAppleTranscriptionService.ServiceError,
-                nativeAppleError.shouldShowNotification
-            {
+            let failureMessage = String(format: String(localized: "Transcription Failed: %@"), errorDescription)
+
+            // Stay quiet for cancels, silent recordings and accidental taps.
+            let recordedDuration = await AudioFileMetadata.duration(for: audioURL)
+            let isAccidentalTap = recordedDuration < 0.5
+            var isSilentRecording = false
+            if case .noSpeechDetected? = error as? CloudTranscriptionError { isSilentRecording = true }
+            if !shouldCancel(), !(error is CancellationError), !isSilentRecording, !isAccidentalTap {
                 await MainActor.run {
-                    NotificationManager.shared.showNotification(
-                        title: errorDescription,
+                    _ = NotificationManager.shared.showNotification(
+                        title: failureMessage,
                         type: .error,
                         duration: 5.0
                     )
                 }
             }
 
-            transcription.text = String(format: String(localized: "Transcription Failed: %@"), errorDescription)
+            transcription.text = failureMessage
+            transcription.rawText = nil
             transcription.transcriptionStatus = TranscriptionStatus.failed.rawValue
         }
 
-        @MainActor func saveTranscriptionAndPostCompletion() {
+        @MainActor func saveTranscriptionAndPostCompletion(targetApp: SessionMetricRecorder.TargetApp?) {
             if isEphemeral {
                 evidenceBuffer.discard()
                 return
@@ -289,7 +313,9 @@ class TranscriptionPipeline {
 
             var didInsertSessionMetric = false
             if transcription.transcriptionStatus == TranscriptionStatus.completed.rawValue {
-                didInsertSessionMetric = vocoProcessor.record(transcription: transcription, model: model)
+                didInsertSessionMetric = vocoProcessor.record(transcription: transcription, model: model, targetApp: targetApp)
+            } else {
+                SessionMetricRecorder.recordOutcome(of: transcription, in: modelContext)
             }
 
             do {
@@ -298,8 +324,8 @@ class TranscriptionPipeline {
                     evidenceBuffer.commit()
                     shouldCommitEvidence = true
                 }
-                if didInsertSessionMetric {
-                    NotificationCenter.default.post(name: .sessionMetricsDidChange, object: nil)
+                if didInsertSessionMetric || transcription.transcriptionStatus != TranscriptionStatus.completed.rawValue {
+                    DashboardStatsCache.statsDidChange()
                 }
                 NotificationCenter.default.post(name: .transcriptionCompleted, object: transcription)
             } catch {
@@ -332,7 +358,7 @@ class TranscriptionPipeline {
             capturedAppPID: capturedAppPID
         )
 
-        await delivery.deliver(
+        let targetApp = await delivery.deliver(
             TranscriptionDelivery.Request(
                 transcription: transcription,
                 text: finalText,
@@ -356,7 +382,7 @@ class TranscriptionPipeline {
             )
         )
 
-        saveTranscriptionAndPostCompletion()
+        saveTranscriptionAndPostCompletion(targetApp: targetApp)
         }
     }
 

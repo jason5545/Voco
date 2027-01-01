@@ -287,11 +287,18 @@ extension Transcription {
         correctionFeedback = signals
     }
 
+    /// The model output worth keeping beside `processedText`: nil when processing left it as is.
+    static func storedRawText(_ rawText: String?, processedText: String) -> String? {
+        guard let rawText, rawText != processedText else { return nil }
+        return rawText
+    }
+
     func markAsCanceledTranscription(
         duration: TimeInterval? = nil,
         modelName: String? = nil
     ) {
         text = Self.canceledTranscriptionText
+        rawText = nil
         enhancedText = nil
         transcriptionStatus = TranscriptionStatus.canceled.rawValue
         if let duration {

@@ -1,11 +1,20 @@
 import Foundation
 import SwiftData
 
-class CustomVocabularyService {
+@MainActor
+final class CustomVocabularyService {
     static let shared = CustomVocabularyService()
 
     private init() {}
 
+    func loadSavedVocabulary(from context: ModelContext) -> RecordingVocabulary {
+        // Newest first, so caps keep recent words.
+        let descriptor = FetchDescriptor<VocabularyWord>(
+            sortBy: [SortDescriptor(\VocabularyWord.dateAdded, order: .reverse), SortDescriptor(\VocabularyWord.word)]
+        )
+        let words = (try? context.fetch(descriptor)) ?? []
+        return RecordingVocabulary(savedTerms: VocoVocabularyProvider.merging(words.map(\.word)))
+    }
     func getCustomVocabulary(from context: ModelContext) -> String {
         let customWords = getCustomVocabularyWords(from: context)
         guard !customWords.isEmpty else {

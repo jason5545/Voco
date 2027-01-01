@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 
 struct RecordingContextSnapshot {
-    var capturedAt = Date()
     var selectedText: String?
     var clipboardText: String?
     var screenText: String?
@@ -11,9 +10,14 @@ struct RecordingContextSnapshot {
 @MainActor
 final class RecordingContextSnapshotStore {
     private(set) var snapshot = RecordingContextSnapshot()
+    let vocabularyPreparation: RecordingVocabularyPreparation
 
     func updateSelectedText(_ text: String?) {
         snapshot.selectedText = Self.normalized(text)
+    }
+
+    init(savedVocabulary: RecordingVocabulary = RecordingVocabulary()) {
+        vocabularyPreparation = RecordingVocabularyPreparation(savedVocabulary: savedVocabulary)
     }
 
     func updateClipboardText(_ text: String?) {
@@ -35,6 +39,7 @@ final class RecordingContextSnapshotStore {
 enum RecordingContextCaptureService {
     static func startCapture(
         into store: RecordingContextSnapshotStore,
+        language: String? = nil,
         selectedTextProvider: @escaping @MainActor () async -> String?,
         screenTextProvider: (@MainActor () async -> String?)? = nil
     ) -> [Task<Void, Never>] {
@@ -60,6 +65,9 @@ enum RecordingContextCaptureService {
                 }
                 guard !Task.isCancelled else { return }
                 store.updateScreenText(screenText)
+                if ScreenVocabularySettings.isEnabled, let text = store.snapshot.screenText {
+                    store.vocabularyPreparation.prepareScreenNames(in: text, language: language)
+                }
             },
         ]
     }

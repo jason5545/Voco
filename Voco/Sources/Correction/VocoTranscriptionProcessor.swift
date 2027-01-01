@@ -102,7 +102,6 @@ final class VocoTranscriptionProcessor {
             )
         }
 
-        text = TranscriptionOutputFilter.filter(text)
         let transcriptionDuration = Date().timeIntervalSince(transcriptionStart)
         if shouldCancel() {
             await onCancel()
@@ -111,7 +110,7 @@ final class VocoTranscriptionProcessor {
 
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if formattingConfiguration.isTextFormattingEnabled {
-            text = ParagraphFormatter.format(text)
+            text = ParagraphFormatter.format(text, keepingLineBreaks: model.provider == .speechify)
         }
 
         let actualDuration = await AudioFileMetadata.duration(for: audioURL)
@@ -287,7 +286,7 @@ final class VocoTranscriptionProcessor {
         return finalText
     }
 
-    func record(transcription: Transcription, model: any TranscriptionModel) -> Bool {
+    func record(transcription: Transcription, model: any TranscriptionModel, targetApp: SessionMetricRecorder.TargetApp? = nil) -> Bool {
         guard !isEphemeral,
               transcription.transcriptionStatus == TranscriptionStatus.completed.rawValue else {
             return false
@@ -299,7 +298,8 @@ final class VocoTranscriptionProcessor {
             return try SessionMetricRecorder.recordRecorderSession(
                 transcription: transcription,
                 model: model,
-                in: modelContext
+                in: modelContext,
+                targetApp: targetApp
             )
         } catch {
             logger.error("Failed to record session metric: \(error.localizedDescription, privacy: .public)")

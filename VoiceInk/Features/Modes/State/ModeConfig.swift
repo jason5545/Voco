@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 
 enum ModeOutputMode: String, Codable, CaseIterable {
@@ -53,6 +54,7 @@ struct ModeConfig: Codable, Identifiable, Equatable {
     var selectedTranscriptionModelName: String?
     var isRealtimeTranscriptionEnabled: Bool = true
     var selectedLanguage: String?
+    var zoomTextPolishingEnabled: Bool = false
     var isTextFormattingEnabled: Bool = false
     var punctuationCleanupMode: PunctuationCleanupMode = .keep
     var lowercaseTranscription: Bool = false
@@ -69,7 +71,7 @@ struct ModeConfig: Codable, Identifiable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, icon, appConfigs, urlConfigs, triggerGroups, triggerWords, isAIEnhancementEnabled,
-            selectedPrompt, isRealtimeTranscriptionEnabled, selectedLanguage, isTextFormattingEnabled,
+            selectedPrompt, isRealtimeTranscriptionEnabled, selectedLanguage, zoomTextPolishingEnabled, isTextFormattingEnabled,
             punctuationCleanupMode, removePunctuation, lowercaseTranscription,
             useClipboardContext, useSelectedTextContext, useScreenCapture, selectedAIProvider, selectedAIModel,
             outputMode, autoSendKey, isAutoSendEnabled, customCommand, isEnabled, isDefault
@@ -83,7 +85,7 @@ struct ModeConfig: Codable, Identifiable, Equatable {
         urlConfigs: [URLConfig]? = nil, triggerGroups: [ModeTriggerGroup]? = nil, triggerWords: [String] = [],
         isAIEnhancementEnabled: Bool, selectedPrompt: String? = nil,
         selectedTranscriptionModelName: String? = nil, isRealtimeTranscriptionEnabled: Bool = true,
-        selectedLanguage: String? = nil, useClipboardContext: Bool = false, useSelectedTextContext: Bool = true,
+        selectedLanguage: String? = nil, zoomTextPolishingEnabled: Bool = false, useClipboardContext: Bool = false, useSelectedTextContext: Bool = true,
         useScreenCapture: Bool = false,
         isTextFormattingEnabled: Bool = false, punctuationCleanupMode: PunctuationCleanupMode = .keep,
         lowercaseTranscription: Bool = false, selectedAIProvider: String? = nil, selectedAIModel: String? = nil,
@@ -100,9 +102,6 @@ struct ModeConfig: Codable, Identifiable, Equatable {
         self.triggerWords = Self.normalizedTriggerWords(triggerWords)
         self.isAIEnhancementEnabled = isAIEnhancementEnabled
         self.selectedPrompt = selectedPrompt
-        self.useClipboardContext = useClipboardContext
-        self.useSelectedTextContext = useSelectedTextContext
-        self.useScreenCapture = useScreenCapture
         self.outputMode = outputMode
         self.autoSendKey = autoSendKey
         self.customCommand = customCommand
@@ -111,6 +110,10 @@ struct ModeConfig: Codable, Identifiable, Equatable {
         self.selectedTranscriptionModelName = selectedTranscriptionModelName
         self.isRealtimeTranscriptionEnabled = isRealtimeTranscriptionEnabled
         self.selectedLanguage = selectedLanguage ?? TranscriptionLanguageSupport.defaultLanguageCode
+        self.zoomTextPolishingEnabled = zoomTextPolishingEnabled
+        self.useClipboardContext = useClipboardContext
+        self.useSelectedTextContext = useSelectedTextContext
+        self.useScreenCapture = useScreenCapture
         self.isTextFormattingEnabled = isTextFormattingEnabled
         self.punctuationCleanupMode = punctuationCleanupMode
         self.lowercaseTranscription = lowercaseTranscription
@@ -152,6 +155,7 @@ struct ModeConfig: Codable, Identifiable, Equatable {
         isRealtimeTranscriptionEnabled =
             try container.decodeIfPresent(Bool.self, forKey: .isRealtimeTranscriptionEnabled) ?? true
         selectedLanguage = try container.decodeIfPresent(String.self, forKey: .selectedLanguage)
+        zoomTextPolishingEnabled = try container.decodeIfPresent(Bool.self, forKey: .zoomTextPolishingEnabled) ?? false
         isTextFormattingEnabled = try container.decodeIfPresent(Bool.self, forKey: .isTextFormattingEnabled) ?? false
         if let mode = try container.decodeIfPresent(PunctuationCleanupMode.self, forKey: .punctuationCleanupMode) {
             punctuationCleanupMode = mode
@@ -212,6 +216,7 @@ struct ModeConfig: Codable, Identifiable, Equatable {
         try container.encodeIfPresent(selectedPrompt, forKey: .selectedPrompt)
         try container.encode(isRealtimeTranscriptionEnabled, forKey: .isRealtimeTranscriptionEnabled)
         try container.encodeIfPresent(selectedLanguage, forKey: .selectedLanguage)
+        try container.encode(zoomTextPolishingEnabled, forKey: .zoomTextPolishingEnabled)
         try container.encode(isTextFormattingEnabled, forKey: .isTextFormattingEnabled)
         try container.encode(punctuationCleanupMode, forKey: .punctuationCleanupMode)
         try container.encode(punctuationCleanupMode == .removeAll, forKey: .removePunctuation)
@@ -274,6 +279,8 @@ class ModeManager: ObservableObject {
     static let shared = ModeManager()
     @Published var configurations: [ModeConfig] = []
     @Published var activeConfiguration: ModeConfig?
+
+    private let triggerLogger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "mode.triggers")
 
     private let configKey = "modeConfigurationsV2"
     private let activeConfigIdKey = "activeConfigurationId"
@@ -424,24 +431,167 @@ class ModeManager: ObservableObject {
         postShortcutAvailabilityChangeIfNeeded(previousEnabledConfigIds: previousEnabledConfigIds)
     }
 
-    func getConfigurationForURL(_ url: String) -> ModeConfig? {
-        let cleanedURL = cleanURL(url)
+    /// Captures rule order as well as disabled rules, which matching deliberately skips.
+    func logTriggerRules(diagnosticID: String) {
+        triggerLogger.notice(
+            "Mode rules id=\(diagnosticID, privacy: .public) count=\(self.configurations.count, privacy: .public) precedence=explicit-mode,website,app,default first-match-wins=true"
+        )
+        for (index, config) in configurations.enumerated() {
+            let apps = config.allAppConfigs.map { $0.bundleIdentifier }.joined(separator: ",")
+            let websites = config.allURLConfigs.map { $0.url }.joined(separator: ",")
+            triggerLogger.notice(
+                "Mode rule id=\(diagnosticID, privacy: .public) order=\(index, privacy: .public) mode=\(config.id.uuidString, privacy: .public) name=\(config.name, privacy: .private) enabled=\(config.isEnabled, privacy: .public) default=\(config.isDefault, privacy: .public) apps=\(apps, privacy: .public) websites=\(websites, privacy: .private)"
+            )
+        }
+    }
 
+    func getConfigurationForURL(_ url: String, diagnosticID: String? = nil) -> ModeConfig? {
+        guard let target = Self.target(ofBrowserURL: url) else {
+            if let diagnosticID {
+                triggerLogger.notice("Website detection id=\(diagnosticID, privacy: .public) result=invalid-or-hostless-url url=\(url, privacy: .private)")
+            }
+            return nil
+        }
+        if let diagnosticID {
+            let port = target.port.map { String($0) } ?? "unspecified"
+            triggerLogger.notice(
+                "Website detection id=\(diagnosticID, privacy: .public) host=\(target.host, privacy: .private) port=\(port, privacy: .public) path=\(target.path, privacy: .private) policy=domain-or-subdomain,path-segment-prefix,case-insensitive,explicit-port"
+            )
+        }
+
+        var checked = 0
         for config in configurations.filter({ $0.isEnabled }) {
-            for urlConfig in config.allURLConfigs {
-                let configURL = cleanURL(urlConfig.url)
-
-                if cleanedURL.contains(configURL) {
+            for (index, urlConfig) in config.allURLConfigs.enumerated() {
+                let normalizedTrigger = cleanURL(urlConfig.url)
+                let reason = Self.triggerMismatchReason(normalizedTrigger, target: target)
+                let containsQueryOrFragment = normalizedTrigger.contains("?") || normalizedTrigger.contains("#")
+                checked += 1
+                if let diagnosticID {
+                    triggerLogger.notice(
+                        "Website rule id=\(diagnosticID, privacy: .public) mode=\(config.id.uuidString, privacy: .public) rule=\(index, privacy: .public) trigger=\(urlConfig.url, privacy: .private) normalizedTrigger=\(normalizedTrigger, privacy: .private) queryOrFragmentInTrigger=\(containsQueryOrFragment, privacy: .public) result=\(reason ?? "matched", privacy: .public)"
+                    )
+                }
+                if reason == nil {
                     return config
                 }
             }
         }
+        if let diagnosticID {
+            triggerLogger.notice("Website detection id=\(diagnosticID, privacy: .public) result=no-match rulesChecked=\(checked, privacy: .public)")
+        }
         return nil
     }
 
-    func getConfigurationForApp(_ bundleId: String) -> ModeConfig? {
+    /// Host, port and path of the active tab. The host is lowercased and loses a
+    /// leading "www.". Triggers are stored without a scheme, so a bare host is
+    /// parsed as one.
+    static func target(ofBrowserURL url: String) -> (host: String, port: Int?, path: String)? {
+        let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        let absolute = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let components = URLComponents(string: absolute),
+            let host = components.host,
+            !host.isEmpty
+        else {
+            return nil
+        }
+
+        return (normalizedHost(host), components.port, components.path)
+    }
+
+    /// A trigger matches the host itself or any subdomain of it. A trigger that
+    /// carries a path, such as "icloud.com/mail", also has to match that path
+    /// prefix on a segment boundary. Triggers are stored lowercased, so paths
+    /// are compared without regard to case.
+    static func trigger(_ trigger: String, matches target: (host: String, port: Int?, path: String)) -> Bool {
+        triggerMismatchReason(trigger, target: target) == nil
+    }
+
+    /// Nil means a match. The same decision supplies diagnostics so reasons cannot drift from matching.
+    private static func triggerMismatchReason(_ trigger: String, target: (host: String, port: Int?, path: String)) -> String? {
+        let parts = trigger.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let first = parts.first else { return "empty-trigger" }
+
+        let authority = String(first)
+        let triggerHost = normalizedHost(authority)
+        guard !triggerHost.isEmpty else { return "empty-trigger-host" }
+        guard target.host == triggerHost || target.host.hasSuffix("." + triggerHost) else { return "host-mismatch" }
+
+        // A trigger that names a port only matches that port. A trigger whose
+        // port is not a number matches nothing rather than every port.
+        switch port(ofAuthority: authority) {
+        case .absent: break
+        case .malformed: return "malformed-trigger-port"
+        case .number(let triggerPort): if target.port != triggerPort { return "port-mismatch" }
+        }
+
+        guard parts.count > 1 else { return nil }
+        // URLComponents reports a decoded path, so decode the trigger as well.
+        let rawTriggerPath = String(parts[1])
+        let triggerPath = (rawTriggerPath.removingPercentEncoding ?? rawTriggerPath)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            .lowercased()
+        guard !triggerPath.isEmpty else { return nil }
+
+        let prefix = "/" + triggerPath
+        let path = target.path.lowercased()
+        return path == prefix || path.hasPrefix(prefix + "/") ? nil : "path-mismatch"
+    }
+
+    private enum TriggerPort {
+        case absent
+        case number(Int)
+        case malformed
+    }
+
+    /// The port of a stored trigger. An IPv6 literal without a bracketed port
+    /// carries colons of its own and counts as portless.
+    private static func port(ofAuthority authority: String) -> TriggerPort {
+        let suffix: Substring
+        if authority.hasPrefix("[") {
+            guard let closingBracket = authority.firstIndex(of: "]") else { return .malformed }
+            let rest = authority[authority.index(after: closingBracket)...]
+            guard rest.hasPrefix(":") else { return rest.isEmpty ? .absent : .malformed }
+            suffix = rest.dropFirst()
+        } else {
+            guard authority.filter({ $0 == ":" }).count == 1,
+                let portSeparator = authority.firstIndex(of: ":")
+            else {
+                return .absent
+            }
+            suffix = authority[authority.index(after: portSeparator)...]
+        }
+
+        guard let value = Int(suffix), (1...65535).contains(value) else { return .malformed }
+        return .number(value)
+    }
+
+    /// Lowercases a host, drops a leading "www." and drops a port. An IPv6
+    /// literal keeps its address: only a single colon is read as a port
+    /// separator, and a bracketed literal is unwrapped first.
+    private static func normalizedHost(_ host: String) -> String {
+        var value = host.lowercased()
+        if value.hasPrefix("["), let closingBracket = value.firstIndex(of: "]") {
+            value = String(value[value.index(after: value.startIndex)..<closingBracket])
+        } else if value.filter({ $0 == ":" }).count == 1, let portSeparator = value.firstIndex(of: ":") {
+            value = String(value[..<portSeparator])
+        }
+        if value.hasPrefix("www.") {
+            value = String(value.dropFirst(4))
+        }
+        return value
+    }
+
+    func getConfigurationForApp(_ bundleId: String, diagnosticID: String? = nil) -> ModeConfig? {
         for config in configurations.filter({ $0.isEnabled }) {
-            if config.allAppConfigs.contains(where: { $0.bundleIdentifier == bundleId }) {
+            let matched = config.allAppConfigs.contains(where: { $0.bundleIdentifier == bundleId })
+            if let diagnosticID {
+                triggerLogger.notice(
+                    "App rule id=\(diagnosticID, privacy: .public) mode=\(config.id.uuidString, privacy: .public) app=\(bundleId, privacy: .public) result=\(matched ? "matched" : "no-matching-app-trigger", privacy: .public)"
+                )
+            }
+            if matched {
                 return config
             }
         }
@@ -462,10 +612,6 @@ class ModeManager: ObservableObject {
         }
 
         return getDefaultConfiguration() ?? enabledConfigurations.first
-    }
-
-    func hasDefaultConfiguration() -> Bool {
-        return configurations.contains { $0.isDefault }
     }
 
     func setAsDefault(configId: UUID, skipSave: Bool = false) {
@@ -591,38 +737,6 @@ class ModeManager: ObservableObject {
         NotificationCenter.default.post(name: .modeShortcutAvailabilityDidChange, object: nil)
     }
 
-    func addAppConfig(_ appConfig: AppConfig, to config: ModeConfig) {
-        if var updatedConfig = configurations.first(where: { $0.id == config.id }) {
-            var configs = updatedConfig.appConfigs ?? []
-            configs.append(appConfig)
-            updatedConfig.appConfigs = configs
-            updateConfiguration(updatedConfig)
-        }
-    }
-
-    func removeAppConfig(_ appConfig: AppConfig, from config: ModeConfig) {
-        if var updatedConfig = configurations.first(where: { $0.id == config.id }) {
-            updatedConfig.appConfigs?.removeAll(where: { $0.id == appConfig.id })
-            updateConfiguration(updatedConfig)
-        }
-    }
-
-    func addURLConfig(_ urlConfig: URLConfig, to config: ModeConfig) {
-        if var updatedConfig = configurations.first(where: { $0.id == config.id }) {
-            var configs = updatedConfig.urlConfigs ?? []
-            configs.append(urlConfig)
-            updatedConfig.urlConfigs = configs
-            updateConfiguration(updatedConfig)
-        }
-    }
-
-    func removeURLConfig(_ urlConfig: URLConfig, from config: ModeConfig) {
-        if var updatedConfig = configurations.first(where: { $0.id == config.id }) {
-            updatedConfig.urlConfigs?.removeAll(where: { $0.id == urlConfig.id })
-            updateConfiguration(updatedConfig)
-        }
-    }
-
     func getConfigurationForTriggerWord(_ text: String) -> (mode: ModeConfig, processedText: String)? {
         guard
             let detection = ModeTriggerWordDetectionService.detect(
@@ -653,22 +767,8 @@ class ModeManager: ObservableObject {
         self.objectWillChange.send()
     }
 
-    func updateCurrentEffectiveConfiguration(_ update: (inout ModeConfig) -> Void) {
-        guard var config = currentEffectiveConfiguration else { return }
-        update(&config)
-        updateConfiguration(config)
-
-        if activeConfiguration?.id == config.id {
-            activeConfiguration = config
-        }
-    }
-
     var currentActiveConfiguration: ModeConfig? {
         return activeConfiguration
-    }
-
-    func getAllAvailableConfigurations() -> [ModeConfig] {
-        return configurations
     }
 
     func isEmojiInUse(_ emoji: String) -> Bool {

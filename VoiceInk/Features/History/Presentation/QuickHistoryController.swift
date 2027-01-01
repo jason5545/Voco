@@ -77,8 +77,9 @@ final class QuickHistoryController: NSObject {
         // The panel frame is driven explicitly below; keep SwiftUI from resizing the window.
         hostingController.sizingOptions = []
         let panel = PersistentQuickPanel(
-            size: NSSize(width: 680, height: 470),
-            positionDefaultsKey: "VoiceInkHistoryQuickAccessOrigin"
+            size: NSSize(width: 760, height: 530),
+            positionDefaultsKey: nil,
+            defaultVerticalOffset: 0
         )
         panel.onEscape = { [weak self] in
             self?.handleEscape()
@@ -98,8 +99,8 @@ final class QuickHistoryController: NSObject {
             .removeDuplicates()
             .dropFirst()
             .sink { [weak panel] isShowing in
-                let height = isShowing ? VocoQuickHistoryRuleAssistantView.panelHeight : 470
-                panel?.resizeKeepingTopEdge(to: NSSize(width: 680, height: height))
+                let height = isShowing ? VocoQuickHistoryRuleAssistantView.panelHeight : 530
+                panel?.resizeKeepingTopEdge(to: NSSize(width: 760, height: height))
             }
         panel.makeKeyAndOrderFront(nil)
     }
@@ -107,7 +108,6 @@ final class QuickHistoryController: NSObject {
     func dismiss() {
         guard let panel else { return }
 
-        panel.persistPosition()
         panel.onEscape = nil
         panel.onKeyDown = nil
         panel.onDismissRequest = nil

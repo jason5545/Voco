@@ -18,7 +18,6 @@ struct ModeConfigFormView: View {
     @State private var isShowingIconPicker = false
     @State private var isShowingDeleteConfirmation = false
     @State private var isShowingDefaultModeDeleteAlert = false
-    @State private var isContextAwarenessExpanded = false
 
     private var isDeletingDefaultMode: Bool {
         modeManager.getConfiguration(with: draft.id)?.isDefault == true
@@ -72,6 +71,9 @@ struct ModeConfigFormView: View {
         .onAppear {
             applyVoiceInkRefineRulesIfNeeded()
             applyOutputRules()
+            if draft.isAIEnhancementEnabled {
+                aiService.refreshOllamaAvailabilityInBackground()
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 isNameFieldFocused = true
             }
@@ -98,7 +100,7 @@ struct ModeConfigFormView: View {
                 ModeIconView(icon: draft.icon, size: draft.icon.kind == .emoji ? 22 : 18)
                     .frame(width: 36, height: 36)
                     .background(
-                        AppCardBackground(isSelected: false, cornerRadius: 18)
+                        AppCardBackground(isSelected: false, cornerRadius: AppTheme.Radius.large)
                     )
             }
             .buttonStyle(.plain)
@@ -111,26 +113,19 @@ struct ModeConfigFormView: View {
 
             TextField("Mode name", text: $draft.name)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.title3.weight(.semibold))
                 .focused($isNameFieldFocused)
 
             Spacer()
 
-            AppIconButton(
-                systemName: "xmark",
-                help: "Close",
-                size: 28,
-                iconSize: 14,
-                cornerRadius: AppTheme.Radius.control,
-                action: onDismiss
-            )
+            GlassCloseButton(action: onDismiss)
         }
         .padding(.horizontal, 20)
         .frame(height: QuickPanelMetrics.headerHeight)
     }
 
     private var formContent: some View {
-        Form {
+        SettingsPanelContent(topInset: 76, bottomInset: 66) {
             ModeTriggerSection(
                 appConfigs: $draft.appConfigs,
                 websiteConfigs: $draft.websiteConfigs,
@@ -143,10 +138,6 @@ struct ModeConfigFormView: View {
             aiEnhancementSection
             advancedSection
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .contentMargins(.top, 68, for: .scrollContent)
-        .contentMargins(.bottom, 58, for: .scrollContent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .confirmationDialog(
             "Delete Mode?",
@@ -188,38 +179,29 @@ struct ModeConfigFormView: View {
     }
 
     private var transcriptionSection: some View {
-        Section("Transcription") {
+        SettingsSection("Transcription") {
             if warmupSnapshot.usableTranscriptionModels.isEmpty {
                 Text(
                     "No transcription models available. Please connect to a cloud service or download a local model in the AI Models tab."
                 )
-                .foregroundColor(.secondary)
+                .foregroundColor(AppTheme.Text.secondary)
             } else {
-                let availableModels = warmupSnapshot.usableTranscriptionModels
-                let openRouterModels = availableModels.filter { $0.provider == .openRouter }
-
-                LabeledContent("Model") {
-                    Menu {
-                        ForEach(availableModels.filter { $0.provider != .openRouter }, id: \.selectionKey) { model in
-                            transcriptionModelMenuItem(model)
-                        }
-
-                        if !openRouterModels.isEmpty {
-                            Menu("OpenRouter") {
-                                ForEach(openRouterModels, id: \.selectionKey) { model in
-                                    transcriptionModelMenuItem(model)
-                                }
-                            }
-                        }
-                    } label: {
-                        Text(
-                            availableModels.first { $0.selectionKey == draft.selectedTranscriptionModelName }?.displayName
-                                ?? String(localized: "Unavailable")
-                        )
-                            .lineLimit(1)
-                    }
-                    .menuStyle(.borderlessButton)
+                let models = warmupSnapshot.usableTranscriptionModels
+                let options = (0...3).flatMap { rank in
+                    models.filter { Self.pickerGroupRank($0.provider) == rank }
                 }
+                let model = { (key: String) in options.first { $0.selectionKey == key } }
+
+                SettingsPicker(
+                    "Model",
+                    selection: Binding(
+                        get: { selectedTranscriptionModel?.selectionKey ?? "" },
+                        set: { draft.selectedTranscriptionModelName = $0 }
+                    ),
+                    options: options.map { $0.selectionKey },
+                    title: { model($0)?.displayName ?? $0 },
+                    section: { model($0).map { Self.pickerSection($0.provider) } }
+                )
                 .onChange(of: draft.selectedTranscriptionModelName) { _, newModelName in
                     if let modelName = newModelName,
                         let model = warmupSnapshot.transcriptionModel(named: modelName)
@@ -233,6 +215,8 @@ struct ModeConfigFormView: View {
             }
 
             languagePicker
+
+            zoomTextPolishingRow
 
             ExpandableSettingsRow(
                 title: "Transcription Formatting",
@@ -270,14 +254,27 @@ struct ModeConfigFormView: View {
     }
 
     @ViewBuilder
-    private func transcriptionModelMenuItem(_ model: any TranscriptionModel) -> some View {
-        Button {
-            draft.selectedTranscriptionModelName = model.selectionKey
-        } label: {
-            if draft.selectedTranscriptionModelName == model.selectionKey {
-                Label(model.displayName, systemImage: "checkmark")
-            } else {
-                Text(model.displayName)
+    private var zoomTextPolishingRow: some View {
+        if let model = selectedTranscriptionModel,
+            model.name == ZoomScribeProvider.proModelName
+        {
+            let isEnglish = effectiveLanguage(for: model) == "en"
+            let polishingBinding = Binding<Bool>(
+                get: { draft.zoomTextPolishingEnabled && isEnglish },
+                set: { draft.zoomTextPolishingEnabled = $0 }
+            )
+
+            Toggle("Zoom Polishing", isOn: polishingBinding)
+                .disabled(!isEnglish)
+
+            Text("Zoom's built-in polishing for Zoom Scribe transcripts, provided by Zoom AI Services. Add-on feature: Zoom may charge extra. See zoom.ai for details. English only.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if !isEnglish {
+                Text("Requires English. Set Language to English to use Zoom Polishing.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -328,18 +325,16 @@ struct ModeConfigFormView: View {
                     .frame(width: 28, height: 24)
                 }
 
-                Picker("", selection: languageBinding) {
-                    ForEach(
-                        availableLanguages(for: modelInfo).sorted(by: {
-                            if $0.key == "auto" { return true }
-                            if $1.key == "auto" { return false }
-                            return $0.value < $1.value
-                        }), id: \.key
-                    ) { key, value in
-                        Text(value).tag(key as String?)
-                    }
-                }
-                .labelsHidden()
+                let languages = availableLanguages(for: modelInfo)
+                SettingsMenuPicker(
+                    selection: languageBinding,
+                    options: languages.sorted(by: {
+                        if $0.key == "auto" { return true }
+                        if $1.key == "auto" { return false }
+                        return $0.value < $1.value
+                    }).map { Optional($0.key) },
+                    title: { $0.flatMap { languages[$0] } ?? "" }
+                )
             }
             .onAppear {
                 draft.selectedLanguage = effectiveLanguage(for: modelInfo)
@@ -355,7 +350,7 @@ struct ModeConfigFormView: View {
     }
 
     private var aiEnhancementSection: some View {
-        Section("AI Enhancement") {
+        SettingsSection {
             Toggle("AI Enhancement", isOn: $draft.isAIEnhancementEnabled)
                 .onChange(of: draft.isAIEnhancementEnabled) { _, newValue in
                     if newValue {
@@ -363,237 +358,122 @@ struct ModeConfigFormView: View {
                             draft.selectedAIProvider = aiProviderOptions.first?.rawValue
                             draft.selectedAIModel = nil
                         }
-                        if draft.selectedAIModel == nil,
+                        if draft.selectedAIModel?.isEmpty != false,
                             let provider = configuredSelectedAIProvider,
                             provider != .localCLI
                         {
                             draft.selectedAIModel = warmupSnapshot.selectedModel(for: provider)
                         }
-                        if configuredSelectedAIProvider != .voiceInkRefine,
-                            draft.selectedPromptId == nil
-                        {
-                            draft.selectedPromptId = warmupSnapshot.firstPromptId
-                        }
-                        if configuredSelectedAIProvider == .ollama {
-                            aiService.refreshOllamaAvailabilityInBackground()
-                        }
+                        draft.ensurePromptSelection(firstPromptId: warmupSnapshot.firstPromptId)
+                        aiService.refreshOllamaAvailabilityInBackground()
                     }
                 }
-
-            let providerBinding = Binding<AIProvider>(
-                get: {
-                    configuredSelectedAIProvider ?? aiProviderOptions.first ?? .gemini
-                },
-                set: { newValue in
-                    draft.selectedAIProvider = newValue.rawValue
-                    draft.selectedAIModel = nil
-                }
-            )
 
             if draft.isAIEnhancementEnabled {
-                let providerOptions = aiProviderOptions
+                aiModelPicker
 
-                if providerOptions.isEmpty {
-                    LabeledContent("AI Provider") {
-                        Text("No providers connected")
-                            .foregroundColor(.secondary)
-                            .italic()
-                    }
-                } else {
-                    Picker("AI Provider", selection: providerBinding) {
-                        ForEach(providerOptions, id: \.self) { provider in
-                            Text(provider.rawValue).tag(provider)
-                        }
-                    }
-                    .onChange(of: draft.selectedAIProvider) { _, newValue in
-                        if let provider = newValue.flatMap({ AIProvider(rawValue: $0) }) {
-                            switch provider {
-                            case .localCLI:
-                                draft.selectedAIModel = nil
-                            case .voiceInkRefine:
-                                applyVoiceInkRefineRules()
-                            case .ollama:
-                                if draft.selectedAIModel == nil || draft.selectedAIModel?.isEmpty == true {
-                                    draft.selectedAIModel = warmupSnapshot.selectedModel(for: provider)
-                                }
-                                aiService.refreshOllamaAvailabilityInBackground()
-                            default:
-                                draft.selectedAIModel = warmupSnapshot.selectedModel(for: provider)
-                            }
-
-                            if provider != .voiceInkRefine,
-                                draft.selectedPromptId == nil
-                            {
-                                draft.selectedPromptId = warmupSnapshot.firstPromptId
-                            }
-                        }
-                    }
-                }
-
-                if let provider = configuredSelectedAIProvider {
-                    aiModelPicker(for: provider)
-                    if provider != .voiceInkRefine {
-                        promptPicker
-                        contextAwarenessRow
-                    }
+                if let provider = configuredSelectedAIProvider, provider != .voiceInkRefine {
+                    promptPicker
                 }
             }
+        } header: {
+            HStack(spacing: 4) {
+                Text("AI Enhancement")
+                InfoTip(
+                    "Choose the AI model and prompt that rewrite your transcript in this mode.",
+                    learnMoreURL: DocsLink.modeAIEnhancement
+                )
+            }
         }
+    }
+
+    // The saved provider even when disconnected, so the picker can show it as unavailable.
+    private var displayedAIProvider: AIProvider? {
+        if let providerName = draft.selectedAIProvider {
+            return AIProvider(rawValue: providerName)
+        }
+        return aiProviderOptions.first
+    }
+
+    private var displayedAIModel: String {
+        guard let provider = displayedAIProvider, provider != .localCLI else { return "" }
+        if provider == .voiceInkRefine, aiProviderOptions.contains(provider) {
+            return VoiceInkRefineService.resolvedModelName(draft.selectedAIModel)
+        }
+        return draft.selectedAIModel ?? warmupSnapshot.selectedModel(for: provider)
     }
 
     @ViewBuilder
-    private func aiModelPicker(for provider: AIProvider) -> some View {
-        if provider == .localCLI {
+    private var aiModelPicker: some View {
+        if aiProviderOptions.isEmpty, displayedAIProvider == nil {
             LabeledContent("AI Model") {
-                Text("Default")
-                    .foregroundColor(.secondary)
-            }
-            .onAppear {
-                draft.selectedAIModel = nil
-            }
-        } else if provider == .voiceInkRefine {
-            LabeledContent("AI Model") {
-                Text(VoiceInkRefineService.modelName)
-                    .foregroundColor(.secondary)
-            }
-            .onAppear {
-                applyVoiceInkRefineRules()
+                Text("No providers connected")
+                    .foregroundColor(AppTheme.Text.secondary)
+                    .italic()
             }
         } else {
-            let models = aiModelOptions(for: provider)
-            if models.isEmpty {
-                LabeledContent("AI Model") {
-                    Text(
-                        provider == .openRouter
-                            ? LocalizedStringKey("No models loaded") : LocalizedStringKey("No models available")
-                    )
-                    .foregroundColor(.secondary)
-                    .italic()
-                }
-            } else {
-                let modelBinding = Binding<String>(
-                    get: {
-                        if let model = draft.selectedAIModel, !model.isEmpty { return model }
-                        return warmupSnapshot.selectedModel(for: provider)
-                    },
-                    set: { newModelValue in
-                        draft.selectedAIModel = newModelValue
-                    }
-                )
+            GroupedAIModelPicker(
+                connectedProviders: aiProviderOptions,
+                models: aiModelOptions(for:),
+                savedCustomModelID: aiService.customModelID(for:),
+                provider: displayedAIProvider,
+                model: displayedAIModel,
+                onSelect: selectAIModel
+            )
 
-                if provider.supportsCustomModelID {
-                    EnhancementModelPicker(
-                        title: "AI Model",
-                        provider: provider,
-                        models: models,
-                        savedCustomModelID: aiService.customModelID(for: provider),
-                        draftModel: modelBinding
-                    )
-                } else {
-                    Picker("AI Model", selection: modelBinding) {
-                        ForEach(models, id: \.self) { model in
-                            Text(model).tag(model)
-                        }
-                    }
+            if configuredSelectedAIProvider == .openRouter || isOpenRouterCatalogEmpty {
+                Button("Refresh Models") {
+                    Task { await aiService.fetchOpenRouterModels() }
                 }
-
-                if provider == .openRouter {
-                    Button("Refresh Models") {
-                        Task { await aiService.fetchOpenRouterModels() }
-                    }
-                    .help("Refresh models")
-                }
+                .help("Refresh models")
             }
         }
     }
 
+    private var isOpenRouterCatalogEmpty: Bool {
+        aiProviderOptions.contains(.openRouter) && warmupSnapshot.availableModels(for: .openRouter).isEmpty
+    }
+
+    // Refine lists only its downloaded models.
     private func aiModelOptions(for provider: AIProvider) -> [String] {
-        var models = warmupSnapshot.availableModels(for: provider)
+        provider == .voiceInkRefine
+            ? VoiceInkRefineService.availableModelNames : warmupSnapshot.availableModels(for: provider)
+    }
 
-        if let selectedModel = draft.selectedAIModel,
-            !selectedModel.isEmpty,
-            !models.contains(selectedModel),
-            !provider.supportsCustomModelID
-        {
-            models.insert(selectedModel, at: 0)
-        }
-
-        return models
+    private func selectAIModel(_ provider: AIProvider, _ model: String) {
+        draft.selectedAIProvider = provider.rawValue
+        draft.selectedAIModel = provider == .localCLI ? nil : model
+        draft.ensurePromptSelection(firstPromptId: warmupSnapshot.firstPromptId)
     }
 
     private var promptPicker: some View {
-        HStack(spacing: 8) {
-            Text("Prompt")
-
-            Spacer(minLength: 12)
-
+        LabeledContent("Prompt") {
             if warmupSnapshot.prompts.isEmpty {
-                Text("No prompts available")
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
+                Button("New Prompt…") {
+                    openPromptEditor(.add)
+                }
+                .glassSecondaryButton(.small)
             } else {
-                Picker("", selection: $draft.selectedPromptId) {
-                    ForEach(warmupSnapshot.prompts) { prompt in
-                        Text(prompt.title)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .tag(prompt.id as UUID?)
+                HStack(spacing: 8) {
+                    let prompts = warmupSnapshot.prompts
+                    SettingsMenuPicker(
+                        selection: $draft.selectedPromptId,
+                        options: prompts.map { Optional($0.id) },
+                        title: { id in prompts.first { $0.id == id }?.title ?? "" },
+                        actions: [
+                            SettingsMenuAction(title: String(localized: "New Prompt…")) {
+                                openPromptEditor(.add)
+                            }
+                        ]
+                    )
+
+                    if let selectedPrompt {
+                        Button("Edit") {
+                            openPromptEditor(.edit(selectedPrompt))
+                        }
+                        .glassSecondaryButton(.small)
+                        .help("Edit this prompt and its context")
                     }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-            }
-
-            if let selectedPrompt {
-                Button {
-                    openPromptEditor(.edit(selectedPrompt))
-                } label: {
-                    Image(systemName: "pencil.circle.fill")
-                        .font(.system(size: 18))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Edit prompt")
-            }
-
-            AddIconButton(helpText: "Add prompt") {
-                openPromptEditor(.add)
-            }
-        }
-    }
-
-    private var contextAwarenessRow: some View {
-        ExpandableSettingsRow(
-            title: "Context Awareness",
-            isExpanded: $isContextAwarenessExpanded
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                contextToggles
-            }
-        }
-    }
-
-    private var contextToggles: some View {
-        Group {
-            Toggle(isOn: $draft.useSelectedTextContext) {
-                HStack(spacing: 4) {
-                    Text("Selected Text")
-                    InfoTip("Use selected text from the active app as context for this mode.")
-                }
-            }
-
-            Toggle(isOn: $draft.useClipboardContext) {
-                HStack(spacing: 4) {
-                    Text("Clipboard")
-                    InfoTip("Use clipboard text as context for this mode.")
-                }
-            }
-
-            Toggle(isOn: $draft.useScreenCapture) {
-                HStack(spacing: 4) {
-                    Text("Screen")
-                    InfoTip("Use captured on-screen text as context for this mode.")
                 }
             }
         }
@@ -620,18 +500,19 @@ struct ModeConfigFormView: View {
     }
 
     private func applyVoiceInkRefineRules() {
-        draft.selectedAIModel = VoiceInkRefineService.modelName
+        draft.selectedAIModel = VoiceInkRefineService.resolvedModelName(draft.selectedAIModel)
         applyOutputRules()
     }
 
     private var advancedSection: some View {
-        Section("Advanced") {
-            Picker("Output", selection: $draft.outputMode) {
-                ForEach(outputChoices, id: \.self) { outputMode in
-                    Label(outputMode.displayName, systemImage: outputMode.iconName)
-                        .tag(outputMode)
-                }
-            }
+        SettingsSection("Advanced") {
+            SettingsPicker(
+                "Output",
+                selection: $draft.outputMode,
+                options: outputChoices,
+                title: { $0.displayName },
+                systemImage: { $0.iconName }
+            )
             .onChange(of: draft.outputMode) { _, _ in
                 applyOutputRules()
             }
@@ -646,11 +527,11 @@ struct ModeConfigFormView: View {
             }
 
             if draft.outputMode == .paste {
-                Picker(selection: $draft.autoSendKey) {
-                    ForEach(FinishAndSendKey.allCases, id: \.self) { key in
-                        Text(key.displayName).tag(key)
-                    }
-                } label: {
+                SettingsPicker(
+                    selection: $draft.autoSendKey,
+                    options: FinishAndSendKey.allCases,
+                    title: { $0.displayName }
+                ) {
                     HStack(spacing: 6) {
                         Text("Auto Send")
                         InfoTip(
@@ -673,7 +554,9 @@ struct ModeConfigFormView: View {
                 InfoTip(
                     LocalizedStringKey(
                         "Runs locally with your user permissions. The final transcript is sent on stdin and exposed as VOICEINK_TRANSCRIPT."
-                    ))
+                    ),
+                    learnMoreURL: DocsLink.customCommands
+                )
                 Spacer()
                 Menu {
                     ForEach(CustomCommandTemplate.allCases) { template in
@@ -685,19 +568,18 @@ struct ModeConfigFormView: View {
                     Label("Template", systemImage: "doc.on.doc")
                 }
                 .menuStyle(.button)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .glassSecondaryButton()
             }
 
             TextEditor(text: $draft.customCommand)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
                 .frame(minHeight: 96)
                 .scrollContentBackground(.hidden)
                 .padding(8)
                 .background(AppTheme.Surface.control)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 6)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.small, style: .continuous)
                         .stroke(AppTheme.Border.control.opacity(0.4), lineWidth: 1)
                 )
 
@@ -705,25 +587,30 @@ struct ModeConfigFormView: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 10) {
             if case .edit = mode {
-                AppActionButton("Delete", kind: .destructive) {
+                Button {
                     if isDeletingDefaultMode {
                         isShowingDefaultModeDeleteAlert = true
                     } else {
                         isShowingDeleteConfirmation = true
                     }
+                } label: {
+                    Text("Delete")
+                        .fontWeight(.semibold)
+                        .padding(.horizontal, 4)
                 }
-            } else {
-                AppActionButton("Cancel") { onDismiss() }
-                    .keyboardShortcut(.escape, modifiers: [])
+                .glassPrimaryButton(.large)
             }
 
             Spacer()
 
-            AppActionButton("Save Changes", kind: .primary, minWidth: 100) {
-                onSave()
+            Button(action: onSave) {
+                Text("Save")
+                    .fontWeight(.semibold)
+                    .padding(.horizontal, 4)
             }
+            .glassPrimaryButton(.large)
             .disabled(!draft.canSave)
             .keyboardShortcut(.return, modifiers: .command)
         }
@@ -741,6 +628,24 @@ struct ModeConfigFormView: View {
             for: model,
             realtimeEnabled: draft.isRealtimeTranscriptionEnabled
         )
+    }
+
+    // Model picker order: local, cloud providers, custom, then OpenRouter.
+    private static func pickerGroupRank(_ provider: ModelProvider) -> Int {
+        switch provider {
+        case .whisper, .fluidAudio, .transcribeCpp, .nativeApple: return 0
+        case .custom: return 2
+        case .openRouter: return 3
+        default: return 1
+        }
+    }
+
+    private static func pickerSection(_ provider: ModelProvider) -> String {
+        switch provider {
+        case .whisper, .fluidAudio, .transcribeCpp, .nativeApple: return String(localized: "Local")
+        case .custom: return String(localized: "Custom")
+        default: return provider.rawValue
+        }
     }
 
 }

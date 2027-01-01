@@ -22,98 +22,10 @@ enum CloudTranscriptionSettings {
     }
 }
 
-enum AutoLearnSettings {
-    static let isEnabledKey = "IsAutoLearnDictionaryEnabled"
-    static let providerKey = "AutoLearnDictionaryProvider"
-    static let modelKey = "AutoLearnDictionaryModel"
-    static let hasFailureKey = "AutoLearnDictionaryHasFailure"
-    static let failureMessageKey = "AutoLearnDictionaryFailureMessage"
-    static let failureAcknowledgedKey = "AutoLearnDictionaryFailureAcknowledged"
-    static let reviewScheduleKey = "AutoLearnDictionaryReviewSchedule"
+enum ScreenVocabularySettings {
+    static let isEnabledKey = "UseScreenNamesInVocabulary"
 
-    static var isEnabled: Bool {
-        VocoAutoLearnPolicy.isEnabled && UserDefaults.standard.bool(forKey: isEnabledKey)
-    }
-
-    static var selectedProvider: AIProvider? {
-        guard let value = UserDefaults.standard.string(forKey: providerKey) else { return nil }
-        return AIProvider(rawValue: value)
-    }
-
-    static var selectedModel: String? {
-        let value = UserDefaults.standard.string(forKey: modelKey)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return value?.isEmpty == false ? value : nil
-    }
-
-    static var reviewSchedule: AutoLearnReviewSchedule {
-        guard let value = UserDefaults.standard.string(forKey: reviewScheduleKey) else {
-            return .immediately
-        }
-        return AutoLearnReviewSchedule(rawValue: value) ?? .immediately
-    }
-
-    /// Adopts the first configured enhancement provider for Auto Learn.
-    /// Once a Dictionary selection exists, provider configuration changes do not replace it.
-    static func initializeSelectionIfNeeded(
-        provider: AIProvider,
-        model: String,
-        defaults: UserDefaults = .standard
-    ) {
-        if let storedProvider = defaults.string(forKey: providerKey),
-            let provider = AIProvider(rawValue: storedProvider),
-            AutoLearnProviderPolicy.isSupported(provider)
-        {
-            return
-        }
-
-        guard AutoLearnProviderPolicy.isSupported(provider) else { return }
-
-        defaults.set(provider.rawValue, forKey: providerKey)
-        let selectedModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        if selectedModel.isEmpty {
-            defaults.removeObject(forKey: modelKey)
-        } else {
-            defaults.set(selectedModel, forKey: modelKey)
-        }
-    }
-
-    static func recordFailure(_ error: Error) {
-        let nsError = error as NSError
-        var details = [nsError.localizedDescription]
-        if let reason = nsError.localizedFailureReason,
-            !reason.isEmpty,
-            !details.contains(reason)
-        {
-            details.append(reason)
-        }
-        if let suggestion = nsError.localizedRecoverySuggestion,
-            !suggestion.isEmpty,
-            !details.contains(suggestion)
-        {
-            details.append(suggestion)
-        }
-        let message = details
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-        UserDefaults.standard.set(
-            message.isEmpty ? "The selected provider or model could not review corrections." : message,
-            forKey: failureMessageKey
-        )
-        UserDefaults.standard.set(false, forKey: failureAcknowledgedKey)
-        UserDefaults.standard.set(true, forKey: hasFailureKey)
-    }
-
-    static func clearFailure() {
-        UserDefaults.standard.set(false, forKey: hasFailureKey)
-        UserDefaults.standard.removeObject(forKey: failureMessageKey)
-        UserDefaults.standard.removeObject(forKey: failureAcknowledgedKey)
-    }
-
-    static func acknowledgeCurrentFailure(defaults: UserDefaults = .standard) {
-        defaults.set(true, forKey: failureAcknowledgedKey)
-    }
+    static var isEnabled: Bool { UserDefaults.standard.bool(forKey: isEnabledKey) }
 }
 
 enum OnboardingSettings {
@@ -123,6 +35,7 @@ enum OnboardingSettings {
 
 enum AppDefaults {
     static func registerDefaults() {
+        AutoLearnSettings.registerDefaults()
         UserDefaults.standard.register(defaults: [
             // Onboarding & General
             OnboardingSettings.completedV2Key: false,
@@ -132,6 +45,7 @@ enum AppDefaults {
             // Clipboard
             "restoreClipboardAfterPaste": true,
             "clipboardRestoreDelay": 2.0,
+            SmartPunctuation.settingsKey: false,
             "useAppleScriptPaste": false,
 
             // Audio & Media
@@ -151,8 +65,7 @@ enum AppDefaults {
             "RecorderType": "mini",
             RecorderDisplaySettingsKeys.showLiveTranscript: true,
             CloudTranscriptionSettings.timeoutKey: CloudTranscriptionSettings.defaultTimeout,
-            AutoLearnSettings.isEnabledKey: false,
-            AutoLearnSettings.reviewScheduleKey: AutoLearnReviewSchedule.immediately.rawValue,
+            ScreenVocabularySettings.isEnabledKey: false,
 
             // Cleanup
             CleanupSettingsKeys.isTranscriptionCleanupEnabled: false,

@@ -14,6 +14,7 @@ final class Transcription {
 
     var id: UUID = UUID()
     var text: String = ""
+    var rawText: String?
     var enhancedText: String?
     var timestamp: Date = Date()
     var duration: TimeInterval = 0
@@ -69,6 +70,7 @@ final class Transcription {
     var correctionsJSON: String?
 
     init(text: String,
+         rawText: String? = nil,
          duration: TimeInterval,
          enhancedText: String? = nil,
          audioFileURL: String? = nil,
@@ -114,6 +116,7 @@ final class Transcription {
          transcriptionStatus: TranscriptionStatus = .pending) {
         self.id = UUID()
         self.text = text
+        self.rawText = Self.storedRawText(rawText ?? rawTranscript, processedText: text)
         self.enhancedText = enhancedText
         self.timestamp = Date()
         self.duration = duration

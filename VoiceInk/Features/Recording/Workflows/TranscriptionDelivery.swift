@@ -40,10 +40,11 @@ final class TranscriptionDelivery {
         let failResponse: (String) async -> Void
     }
 
-    func deliver(_ request: Request, actions: Actions) async {
+    @discardableResult
+    func deliver(_ request: Request, actions: Actions) async -> SessionMetricRecorder.TargetApp? {
         guard request.transcription.transcriptionStatus == TranscriptionStatus.completed.rawValue else {
             await actions.dismiss()
-            return
+            return nil
         }
 
         let isEphemeral = await request.refreshPrivacy?() ?? request.isEphemeral
@@ -60,27 +61,27 @@ final class TranscriptionDelivery {
             } else {
                 await actions.dismiss()
             }
-            return
+            return nil
         }
 
         if request.isAssistantFollowUp {
             await deliverFollowUp(request, actions: actions)
-            return
+            return nil
         }
 
         if request.output.outputMode == .respond,
             request.responseConfig != nil || request.responseError != nil
         {
             await deliverResponse(request, actions: actions)
-            return
+            return nil
         }
 
         if request.output.outputMode == .customCommand {
-            await deliverCustomCommand(request, actions: actions)
-            return
+            return await deliverCustomCommand(request, actions: actions)
         }
 
         if let text = request.text {
+            let targetApp = Self.frontmostTargetApp()
             let sendKey = request.sendAfterPaste ? FinishAndSendSettings.selectedKey : request.output.autoSendKey
             await paste(
                 text,
@@ -89,8 +90,10 @@ final class TranscriptionDelivery {
                 sendKey: sendKey,
                 actions: actions
             )
+            return targetApp
         } else {
             await actions.dismiss()
+            return nil
         }
     }
 
@@ -121,12 +124,12 @@ final class TranscriptionDelivery {
         }
     }
 
-    private func deliverCustomCommand(_ item: Request, actions: Actions) async {
+    private func deliverCustomCommand(_ item: Request, actions: Actions) async -> SessionMetricRecorder.TargetApp? {
         guard let text = item.text else {
             notifyCustomCommandFailure(CustomCommandDeliveryError.noTextToDeliver)
             SoundManager.shared.playStopSound()
             await actions.dismiss()
-            return
+            return nil
         }
 
         guard let customCommand = item.output.customCommand,
@@ -135,7 +138,7 @@ final class TranscriptionDelivery {
             notifyCustomCommandFailure(CustomCommandDeliveryError.commandNotConfigured)
             SoundManager.shared.playStopSound()
             await actions.dismiss()
-            return
+            return nil
         }
 
         let commandText = deliverableText(from: text)
@@ -143,9 +146,12 @@ final class TranscriptionDelivery {
         SoundManager.shared.playStopSound()
         await actions.dismiss()
 
+        // Same as paste: credit the app in front.
+        let targetApp = Self.frontmostTargetApp()
         Task {
             await runCustomCommand(command: command, commandText: commandText, finishAndSendKey: finishAndSendKey)
         }
+        return targetApp
     }
 
     private func runCustomCommand(command: String, commandText: String, finishAndSendKey: FinishAndSendKey) async {
@@ -213,6 +219,19 @@ final class TranscriptionDelivery {
             isEphemeral: isEphemeral,
             dismiss: actions.dismiss
         )
+    }
+
+    private static func frontmostTargetApp() -> SessionMetricRecorder.TargetApp? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+            let bundleID = app.bundleIdentifier,
+            !bundleID.isEmpty,
+            bundleID != Bundle.main.bundleIdentifier
+        else {
+            return nil
+        }
+
+        let name = app.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return SessionMetricRecorder.TargetApp(bundleID: bundleID, name: name.isEmpty ? bundleID : name)
     }
 
     private func deliverableText(from text: String) -> String {

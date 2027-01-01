@@ -87,7 +87,7 @@ extension VoiceInkEngine {
         if let currentModel = transcriptionModelManager.currentTranscriptionModel,
            currentModel.provider == .qwen3CoreML,
            currentModel.name == model.name {
-            transcriptionModelManager.clearCurrentTranscriptionModel()
+            transcriptionModelManager.handleModelDeleted(model.name)
         }
 
         do {

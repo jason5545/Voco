@@ -2,7 +2,13 @@ import Foundation
 
 enum TranscriptionLanguageSupport {
     static func languages(for model: any TranscriptionModel, realtimeEnabled: Bool? = nil) -> [String: String] {
-        model.supportedLanguages
+        guard let cloudModel = model as? CloudModel,
+            !cloudModel.recordedOnlyLanguages.isEmpty,
+            !TranscriptionRealtimeSupport.isEnabled(for: model, modeValue: realtimeEnabled)
+        else {
+            return model.supportedLanguages
+        }
+        return model.supportedLanguages.merging(cloudModel.recordedOnlyLanguages) { current, _ in current }
     }
 
     static func validLanguageOrFallback(
@@ -134,8 +140,29 @@ enum LanguageDictionary {
         "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
     ])
 
+    static let cohereTranscribe2 = forCodes(
+        ["ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"],
+        includesAutoDetect: true
+    )
+
+    static let gigaAMMultilingual = forCodes(
+        [
+            "az", "ba", "be", "de", "en", "es", "fr", "hy", "it", "ka", "kk",
+            "ky", "nl", "pl", "pt", "ro", "ru", "tg", "tk", "tt", "uz",
+        ],
+        includesAutoDetect: true
+    )
+
     static let senseVoiceSmall = forCodes(
         ["en", "ja", "ko", "yue", "zh"],
+        includesAutoDetect: true
+    )
+
+    static let qwen3ASR = forCodes(
+        [
+            "ar", "cs", "da", "de", "el", "en", "es", "fa", "fi", "fil", "fr", "hi", "hu", "id", "it",
+            "ja", "ko", "mk", "ms", "nl", "pl", "pt", "ro", "ru", "sv", "th", "tr", "vi", "yue", "zh",
+        ],
         includesAutoDetect: true
     )
 

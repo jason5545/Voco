@@ -1,6 +1,5 @@
 import Foundation
 import LLMkit
-import SwiftData
 
 enum CloudTranscriptionError: Error, LocalizedError {
     case unsupportedProvider
@@ -11,6 +10,8 @@ enum CloudTranscriptionError: Error, LocalizedError {
     case apiRequestFailed(statusCode: Int, message: String)
     case networkError(Error)
     case noTranscriptionReturned
+    /// The service answered with no text, which is what a silent recording produces.
+    case noSpeechDetected
     case dataEncodingError
 
     var errorDescription: String? {
@@ -31,7 +32,7 @@ enum CloudTranscriptionError: Error, LocalizedError {
                 message)
         case .networkError(let error):
             return String(format: String(localized: "A network error occurred: %@"), error.localizedDescription)
-        case .noTranscriptionReturned:
+        case .noTranscriptionReturned, .noSpeechDetected:
             return String(localized: "The API returned an empty or invalid response.")
         case .dataEncodingError:
             return String(localized: "Failed to encode the request body.")
@@ -40,16 +41,12 @@ enum CloudTranscriptionError: Error, LocalizedError {
 }
 
 class CloudTranscriptionService: TranscriptionService {
-    private let modelContext: ModelContext
     private lazy var openAICompatibleService = OpenAICompatibleTranscriptionService()
-
-    init(modelContext: ModelContext) {
-        self.modelContext = modelContext
-    }
 
     func transcribe(audioURL: URL, model: any TranscriptionModel, context: TranscriptionRequestContext) async throws
         -> String
     {
+        try Task.checkCancellation()
         let audioData = try loadAudioData(from: audioURL)
         let fileName = audioURL.lastPathComponent
         let language = selectedLanguage(from: context)
@@ -68,20 +65,28 @@ class CloudTranscriptionService: TranscriptionService {
                 throw CloudTranscriptionError.unsupportedProvider
             }
             let apiKey = try requireAPIKey(forProvider: cloudProvider.providerKey)
-            return try await cloudProvider.transcribe(
-                audioData: audioData,
-                fileName: fileName,
-                apiKey: apiKey,
-                model: model.name,
-                language: language,
-                customVocabulary: getCustomDictionaryTerms(),
-                timeout: timeout
-            )
+            return try await ZoomScribeRequestOptions.$textPolishingRequested.withValue(
+                context.zoomTextPolishingEnabled
+            ) {
+                try await cloudProvider.transcribe(
+                    audioData: audioData,
+                    fileName: fileName,
+                    apiKey: apiKey,
+                    model: model.name,
+                    language: language,
+                    customVocabulary: context.vocabulary?.terms ?? [],
+                    timeout: timeout
+                )
+            }
+        } catch is CancellationError {
+            throw CancellationError()
         } catch let error as CloudTranscriptionError {
             throw error
         } catch let error as LLMKitError {
+            try Task.checkCancellation()
             throw mapLLMKitError(error)
         } catch {
+            try Task.checkCancellation()
             throw CloudTranscriptionError.networkError(error)
         }
     }
@@ -107,25 +112,6 @@ class CloudTranscriptionService: TranscriptionService {
         return (lang == "auto" || lang.isEmpty) ? nil : lang
     }
 
-    private func getCustomDictionaryTerms() -> [String] {
-        let descriptor = FetchDescriptor<VocabularyWord>(sortBy: [SortDescriptor(\.word)])
-        guard let vocabularyWords = try? modelContext.fetch(descriptor) else {
-            return []
-        }
-        var seen = Set<String>()
-        var unique: [String] = []
-        for word in vocabularyWords {
-            let trimmed = word.word.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            let key = trimmed.lowercased()
-            if !seen.contains(key) {
-                seen.insert(key)
-                unique.append(trimmed)
-            }
-        }
-        return unique
-    }
-
     private func mapLLMKitError(_ error: LLMKitError) -> CloudTranscriptionError {
         switch error {
         case .missingAPIKey:
@@ -133,7 +119,7 @@ class CloudTranscriptionService: TranscriptionService {
         case .httpError(let statusCode, let message):
             return .apiRequestFailed(statusCode: statusCode, message: message)
         case .noResultReturned:
-            return .noTranscriptionReturned
+            return .noSpeechDetected
         case .encodingError:
             return .dataEncodingError
         case .networkError(let detail):

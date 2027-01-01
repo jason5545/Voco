@@ -28,7 +28,7 @@ struct WhisperCoreMLModelCardRowView: View {
             actionSection
         }
         .padding(16)
-        .background(AppMaterialCardBackground(isSelected: isCurrent, cornerRadius: AppTheme.Radius.card))
+        .background(AppMaterialCardBackground(isSelected: isCurrent, cornerRadius: AppTheme.Radius.large))
     }
 
     private var headerSection: some View {

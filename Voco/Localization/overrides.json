@@ -57,12 +57,32 @@
         }
       }
     },
+    "%@ (unavailable)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（無法使用）"
+          }
+        }
+      }
+    },
     "%@ API Key": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ API 金鑰"
+          }
+        }
+      }
+    },
+    "%@ Mode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 模式"
           }
         }
       }
@@ -87,6 +107,42 @@
         }
       }
     },
+    "%@ dictations": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 次聽寫"
+          }
+        }
+      }
+    },
+    "%@ doesn't give VoiceInk enough access.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ doesn't give Voco enough access."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 給 Voco 的權限不足。"
+          }
+        }
+      }
+    },
+    "%@ download failed": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 下載失敗"
+          }
+        }
+      }
+    },
     "%@ h": {
       "localizations": {
         "zh-Hant": {
@@ -97,12 +153,32 @@
         }
       }
     },
+    "%@ is not downloaded.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未下載 %@。"
+          }
+        }
+      }
+    },
     "%@ of %@": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "目前 %1$@，共 %2$@"
+          }
+        }
+      }
+    },
+    "%@ of talking": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "口述時間 %@"
           }
         }
       }
@@ -153,6 +229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 至 %@"
+          }
+        }
+      }
+    },
+    "%@ tokens": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 個詞元"
           }
         }
       }
@@ -213,6 +299,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@，未來日期"
+          }
+        }
+      }
+    },
+    "%@. You’ve been using VoiceInk since %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@. You’ve been using Voco since %2$@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@。您從 %@ 開始使用 Voco。"
+          }
+        }
+      }
+    },
+    "%@m": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 分"
+          }
+        }
+      }
+    },
+    "%@s": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 秒"
           }
         }
       }
@@ -347,6 +469,26 @@
         }
       }
     },
+    "%lld days": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 天"
+          }
+        }
+      }
+    },
+    "%lld downloaded": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已下載 %lld 個"
+          }
+        }
+      }
+    },
     "%lld entries": {
       "localizations": {
         "zh-Hant": {
@@ -383,6 +525,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 個修正"
+          }
+        }
+      }
+    },
+    "%lld hours": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 小時"
+          }
+        }
+      }
+    },
+    "%lld languages": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 種語言"
           }
         }
       }
@@ -443,6 +605,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 個先前的字詞取代規則"
+          }
+        }
+      }
+    },
+    "%lld replacements": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 筆替換規則"
           }
         }
       }
@@ -553,6 +725,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 個網站"
+          }
+        }
+      }
+    },
+    "%lld words": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個詞"
           }
         }
       }
@@ -1007,6 +1189,16 @@
         }
       }
     },
+    "30 Days": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 天"
+          }
+        }
+      }
+    },
     "30 days": {
       "localizations": {
         "zh-Hant": {
@@ -1153,6 +1345,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "60 秒"
+          }
+        }
+      }
+    },
+    "7 Days": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 天"
           }
         }
       }
@@ -1389,6 +1591,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 請求"
+          }
+        }
+      }
+    },
+    "AI enhancement": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 增強"
           }
         }
       }
@@ -2243,6 +2455,16 @@
         }
       }
     },
+    "Adjust capitalization, punctuation, and spacing to fit the surrounding text when pasting. If context is unavailable, your text is pasted unchanged.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上時依前後文調整大小寫、標點和空格。無法取得前後文時會直接貼上原文。"
+          }
+        }
+      }
+    },
     "Advanced": {
       "localizations": {
         "zh-Hant": {
@@ -2309,6 +2531,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "全部時間"
+          }
+        }
+      }
+    },
+    "All models": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有模型"
           }
         }
       }
@@ -2389,6 +2621,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "允許 Voco 錄製你的聲音以進行轉錄"
+          }
+        }
+      }
+    },
+    "Allow VoiceInk in %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Voco in %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在「%@」中允許 Voco"
           }
         }
       }
@@ -2779,6 +3027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "核准學習候選"
+          }
+        }
+      }
+    },
+    "Apps": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
           }
         }
       }
@@ -3775,6 +4033,22 @@
         }
       }
     },
+    "Buy VoiceInk Pro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buy Voco Pro"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購買 Voco Pro"
+          }
+        }
+      }
+    },
     "By default, keep-alive pauses when running on battery to save power. Enable this to keep the model resident even on battery.": {
       "localizations": {
         "zh-Hant": {
@@ -4111,6 +4385,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在向 Worker 檢查…"
+          }
+        }
+      }
+    },
+    "Checks for updates in the background while VoiceInk is running.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checks for updates in the background while Voco is running."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 執行期間會在背景檢查更新。"
           }
         }
       }
@@ -4457,6 +4747,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "點按以編輯儀表板名稱"
+          }
+        }
+      }
+    },
+    "Click ⓘ next to VoiceInk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click ⓘ next to Voco"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按一下 Voco 旁的 ⓘ"
           }
         }
       }
@@ -4811,6 +5117,22 @@
         }
       }
     },
+    "Connect a service that isn't in VoiceInk's list. It must use the same request format as OpenAI's API.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a service that isn't in Voco's list. It must use the same request format as OpenAI's API."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接 Voco 未列出的服務。服務必須採用與 OpenAI API 相同的請求格式。"
+          }
+        }
+      }
+    },
     "Connect an audio input device to get started": {
       "localizations": {
         "zh-Hant": {
@@ -5125,6 +5447,22 @@
         }
       }
     },
+    "Copied to clipboard. VoiceInk needs full access to paste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied to clipboard. Voco needs full access to paste."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已複製到剪貼簿。Voco 需要完整存取權才能貼上。"
+          }
+        }
+      }
+    },
     "Copied!": {
       "localizations": {
         "zh-Hant": {
@@ -5205,6 +5543,16 @@
         }
       }
     },
+    "Copy the final text (⇧⌘C)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製最終稿（⇧⌘C）"
+          }
+        }
+      }
+    },
     "Copy to clipboard": {
       "localizations": {
         "zh-Hant": {
@@ -5231,6 +5579,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "複製轉錄內容"
+          }
+        }
+      }
+    },
+    "Copy what you said, before enhancement": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製增強前的原稿"
+          }
+        }
+      }
+    },
+    "Copy what you said, before processing": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製處理前的原稿"
           }
         }
       }
@@ -5422,6 +5790,12 @@
             "state": "translated",
             "value": "Could not communicate with Voco Refine."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法與 Voco Refine 通訊。"
+          }
         }
       }
     },
@@ -5491,6 +5865,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法開啟，請再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't paste. Allow VoiceInk in %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't paste. Allow Voco in %@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法貼上。請在「%@」中允許 Voco。"
+          }
+        }
+      }
+    },
+    "Couldn’t transcribe": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法轉錄"
           }
         }
       }
@@ -7828,6 +8228,12 @@
             "state": "translated",
             "value": "Export Voco Settings"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出 Voco 設定"
+          }
         }
       }
     },
@@ -8317,6 +8723,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "開始使用"
+          }
+        }
+      }
+    },
+    "Get VoiceInk Pro to keep dictating. Your modes, dictionary and history are all still here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Voco Pro to keep dictating. Your modes, dictionary and history are all still here."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升級至 Voco Pro 即可繼續聽寫。您的模式、詞庫和歷史紀錄都還在。"
+          }
+        }
+      }
+    },
+    "Get VoiceInk Pro.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Voco Pro."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得 Voco Pro。"
           }
         }
       }
@@ -9241,6 +9679,22 @@
         }
       }
     },
+    "Keep using VoiceInk as usual. You'll get a notification when it's ready.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep using Voco as usual. You'll get a notification when it's ready."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您可以照常使用 Voco。準備好時會通知您。"
+          }
+        }
+      }
+    },
     "Keeps the model loaded in memory for faster startup. May use more memory.": {
       "localizations": {
         "zh-Hant": {
@@ -9533,6 +9987,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "讓我們測試您的 Voco 設定。"
+          }
+        }
+      }
+    },
+    "Lets VoiceInk type into other apps and use its shortcut everywhere.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lets Voco type into other apps and use its shortcut everywhere."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓 Voco 在其他 App 中輸入文字，並在任何地方使用快速鍵。"
           }
         }
       }
@@ -10464,6 +10934,12 @@
             "state": "translated",
             "value": "Modes help you set up Voco for different writing tasks, workflows, and scenarios."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您可以針對不同的寫作任務、工作流程和使用情境設定 Voco 模式。"
+          }
         }
       }
     },
@@ -10593,6 +11069,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "錄音時靜音"
+          }
+        }
+      }
+    },
+    "My %@ with VoiceInk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My %@ with Voco"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我與 Voco 的 %@"
           }
         }
       }
@@ -11647,6 +12139,16 @@
         }
       }
     },
+    "Nothing matches": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有符合的項目"
+          }
+        }
+      }
+    },
     "Notifications": {
       "localizations": {
         "zh-Hant": {
@@ -11687,6 +12189,22 @@
         }
       }
     },
+    "On average, VoiceInk took %@ seconds to write down what you said and %@ to polish it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "On average, Voco took %1$@ seconds to write down what you said and %2$@ to polish it."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 平均花 %@ 秒轉錄您的語音，再花 %@ 秒潤飾。"
+          }
+        }
+      }
+    },
     "On timeout": {
       "localizations": {
         "zh-Hant": {
@@ -11713,6 +12231,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "入門導覽"
+          }
+        }
+      }
+    },
+    "One license keeps VoiceInk working on this Mac forever.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One license keeps Voco working on this Mac forever."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一份授權即可在這部 Mac 上永久使用 Voco。"
           }
         }
       }
@@ -12435,6 +12969,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "語音修正"
+          }
+        }
+      }
+    },
+    "Pick VoiceInk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick Voco"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取 Voco"
+          }
+        }
+      }
+    },
+    "Pick VoiceInk, then click %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick Voco, then click %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取 Voco，再按一下「%@」"
           }
         }
       }
@@ -13655,6 +14221,16 @@
         }
       }
     },
+    "Remote Desktop Typing": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遠端桌面輸入"
+          }
+        }
+      }
+    },
     "Remote latest differs from local": {
       "localizations": {
         "zh-Hant": {
@@ -14087,6 +14663,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco 快捷鍵與應用程式控制功能需要此權限才能正常運作。"
+          }
+        }
+      }
+    },
+    "Required for VoiceInk to work properly.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required for Voco to work properly."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 需要這項權限才能正常運作。"
           }
         }
       }
@@ -15522,6 +16114,12 @@
             "state": "translated",
             "value": "Set how Voco transcribes and formats your speech, then start dictating in any app."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 Voco 的轉錄和文字格式，就能在任何 App 中開始聽寫。"
+          }
         }
       }
     },
@@ -16125,6 +16723,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "慢於即時"
+          }
+        }
+      }
+    },
+    "Smart Punctuation": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智慧標點"
           }
         }
       }
@@ -17103,6 +17711,22 @@
         }
       }
     },
+    "The VoiceInk Refine model. It's larger and slower, but better than Refine Mini.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Voco Refine model. It's larger and slower, but better than Refine Mini."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco Refine 模型。比 Refine Mini 大，速度較慢，品質較好。"
+          }
+        }
+      }
+    },
     "The Worker already has an identical event (%lld); not writing again.": {
       "localizations": {
         "zh-Hant": {
@@ -17329,6 +17953,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "指定的快捷鍵會取消錄音。重設後會恢復預設的雙按 Esc 行為。"
+          }
+        }
+      }
+    },
+    "The audio was kept, so you can try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留錄音，您可以再試一次。"
           }
         }
       }
@@ -17646,6 +18280,12 @@
             "state": "translated",
             "value": "This deactivates Voco on this Mac and frees a device on your license."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這會停用這部 Mac 上的 Voco，並釋出一個授權裝置名額。"
+          }
         }
       }
     },
@@ -17751,6 +18391,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple 語音不支援此語言。"
+          }
+        }
+      }
+    },
+    "This lets VoiceInk work in all your apps.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This lets Voco work in all your apps."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓 Voco 在您所有的 App 中運作。"
           }
         }
       }
@@ -18201,6 +18857,16 @@
         }
       }
     },
+    "Transcribing again…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重新轉錄…"
+          }
+        }
+      }
+    },
     "Transcribing...": {
       "localizations": {
         "zh-Hant": {
@@ -18517,12 +19183,38 @@
         }
       }
     },
+    "Try another search.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請改用其他關鍵字。"
+          }
+        }
+      }
+    },
     "Turn a rough thought into a clean email.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "把粗略的想法變成乾淨的郵件。"
+          }
+        }
+      }
+    },
+    "Turn on VoiceInk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Voco"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 Voco"
           }
         }
       }
@@ -18831,6 +19523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在本機使用 NVIDIA 的 Parakeet 模型，或連接雲端轉錄供應商。"
+          }
+        }
+      }
+    },
+    "Use Names on Screen": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用畫面上的人名"
           }
         }
       }
@@ -19486,6 +20188,12 @@
             "state": "translated",
             "value": "Voco Refine could not complete the enhancement."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco Refine 無法完成增強。"
+          }
         }
       }
     },
@@ -19495,6 +20203,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco Refine could not prepare the model."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco Refine 無法準備模型。"
           }
         }
       }
@@ -19522,6 +20236,12 @@
             "state": "translated",
             "value": "Voco Refine only supports transcript cleanup."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco Refine 僅支援整理轉錄文字。"
+          }
         }
       }
     },
@@ -19531,6 +20251,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco Refine received an invalid request."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco Refine 收到無效的請求。"
           }
         }
       }
@@ -19558,6 +20284,12 @@
             "state": "translated",
             "value": "Voco Refine returned an invalid response."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco Refine 傳回無效的回應。"
+          }
         }
       }
     },
@@ -19583,6 +20315,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco app is not available"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法使用 Voco App"
           }
         }
       }
@@ -19610,6 +20348,12 @@
             "state": "translated",
             "value": "Voco automatically switches to this mode based on the app or website you're using, or when you say a trigger word during recording."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 會依您使用的 App 或網站，或在錄音時聽到觸發詞時，自動切換到這個模式。"
+          }
         }
       }
     },
@@ -19625,6 +20369,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "當你使用這裡新增的 App 或網站時，Voco 會自動切換到這個模式。"
+          }
+        }
+      }
+    },
+    "VoiceInk automatically understands what you are working with and selects your preferred setup.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco automatically understands what you are working with and selects your preferred setup."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 會自動判斷您正在做什麼，並選用您偏好的設定。"
           }
         }
       }
@@ -19684,6 +20444,12 @@
             "state": "translated",
             "value": "Voco could not switch to another microphone."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 無法切換到其他麥克風。"
+          }
         }
       }
     },
@@ -19710,6 +20476,12 @@
             "state": "translated",
             "value": "Voco couldn't access the macOS Keychain. Quit and reopen Voco. If the problem continues, restart your Mac."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 無法存取 macOS 鑰匙圈。請結束並重新開啟 Voco。問題若持續發生，請重新啟動 Mac。"
+          }
         }
       }
     },
@@ -19719,6 +20491,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco couldn't remove the saved license. Please try again."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 無法移除已儲存的授權。請再試一次。"
           }
         }
       }
@@ -19730,6 +20508,12 @@
             "state": "translated",
             "value": "Voco couldn't save the license. Please try again."
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 無法儲存授權。請再試一次。"
+          }
         }
       }
     },
@@ -19739,6 +20523,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco couldn't start the trial because the macOS Keychain is unavailable. Quit and reopen Voco. If the problem continues, restart your Mac."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法使用 macOS 鑰匙圈，Voco 無法開始試用。請結束並重新開啟 Voco。問題若持續發生，請重新啟動 Mac。"
           }
         }
       }
@@ -19855,6 +20645,22 @@
         }
       }
     },
+    "VoiceInk learns from corrections you make to dictated text.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco learns from corrections you make to dictated text."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 會從您對聽寫文字所做的修正中學習。"
+          }
+        }
+      }
+    },
     "VoiceInk modes include Dictation, Enhance, Email, Assistant, Rewrite, Ask, Summarize, and Translate.": {
       "localizations": {
         "en": {
@@ -19887,12 +20693,34 @@
         }
       }
     },
+    "VoiceInk needs full access to work properly.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco needs full access to work properly."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 需要完整存取權才能正常運作。"
+          }
+        }
+      }
+    },
     "VoiceInk needs to restart macOS audio. Sound in all apps will cut out for a moment.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Voco needs to restart macOS audio. Sound in all apps will cut out for a moment."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 需要重新啟動 macOS 音訊服務。所有 App 的聲音會短暫中斷。"
           }
         }
       }
@@ -19968,6 +20796,12 @@
             "state": "translated",
             "value": "Voco recording service is not available"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法使用 Voco 錄音服務"
+          }
         }
       }
     },
@@ -20015,6 +20849,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco 會暫時使用剪貼簿來貼上轉錄文字。啟用後，會在指定延遲後復原你原本的剪貼簿內容。停用時，貼上的轉錄文字會留在剪貼簿。"
+          }
+        }
+      }
+    },
+    "VoiceInk turned it into text right here, without sending it anywhere.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco turned it into text right here, without sending it anywhere."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 直接在這部 Mac 上轉成文字，沒有將語音傳到其他地方。"
           }
         }
       }
@@ -20079,6 +20929,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voco 與手動輸入的比較"
+          }
+        }
+      }
+    },
+    "VoiceInk will open again right away.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco will open again right away."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco 會立即重新開啟。"
+          }
+        }
+      }
+    },
+    "VoiceInk · Best quality, for Macs with 16 GB or more": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco · Best quality, for Macs with 16 GB or more"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco · 品質最佳，適合配備 16 GB 以上記憶體的 Mac"
+          }
+        }
+      }
+    },
+    "VoiceInk · Turns raw dictation into clean text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco · Turns raw dictation into clean text"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voco · 將口述內容整理成通順的文字"
           }
         }
       }
@@ -20667,6 +21565,22 @@
         }
       }
     },
+    "You used VoiceInk every single day from %@ to %@. That was your longest streak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "You used Voco every single day from %1$@ to %2$@. That was your longest streak."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 %@ 到 %@，您每天都使用 Voco。這是您連續使用最久的一段時間。"
+          }
+        }
+      }
+    },
     "You'll see the introduction screens again the next time you launch the app.": {
       "localizations": {
         "zh-Hant": {
@@ -20693,6 +21607,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "YouTube 影片與指南"
+          }
+        }
+      }
+    },
+    "Your %@ in VoiceInk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %@ in Voco"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您在 Voco 的 %@"
           }
         }
       }
@@ -20871,6 +21801,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your trial has ended. Upgrade to Voco Pro at %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試用期已結束。請前往 %@ 升級至 Voco Pro。"
           }
         }
       }
@@ -21107,6 +22043,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS 26+"
+          }
+        }
+      }
+    },
+    "macOS groups everything into one permission, so its list is longer than what VoiceInk uses. VoiceInk can't ask for less.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS groups everything into one permission, so its list is longer than what Voco uses. Voco can't ask for less."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 將這些功能歸在同一項權限下，因此清單列出的項目比 Voco 實際使用的多。Voco 無法只申請其中幾項。"
           }
         }
       }
@@ -21467,6 +22419,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "–"
+          }
+        }
+      }
+    },
+    "“%@” isn’t a VoiceInk settings backup. Nothing was changed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” isn’t a Voco settings backup. Nothing was changed."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」不是 Voco 的設定備份。未變更任何設定。"
           }
         }
       }

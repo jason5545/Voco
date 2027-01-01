@@ -21,19 +21,20 @@ enum VocoDelivery {
         let appendSpace = UserDefaults.standard.bool(forKey: "AppendTrailingSpace")
         let needsTrailingSpace = appendSpace && textToPaste.last?.isWhitespace != true
         let pastedText = textToPaste + (needsTrailingSpace ? " " : "")
+        let autoSendKey = sendKey ?? (output.outputMode == .paste ? output.autoSendKey : .none)
         let pasteOutcome = await CursorPaster.startPasteAtCursor(
             pastedText,
+            sendKey: isEphemeral ? .none : autoSendKey,
             isEphemeral: isEphemeral
         ).value
         if !isEphemeral {
             transcription.recordPasteAttempt(
-                text: pastedText,
+                text: pasteOutcome.deliveredText,
                 didPostCommand: pasteOutcome.result.didPostPasteCommand
             )
         }
         SoundManager.shared.playStopSound()
 
-        let autoSendKey = sendKey ?? (output.outputMode == .paste ? output.autoSendKey : .none)
         if !isEphemeral, autoSendKey.isEnabled && pasteOutcome.result.didPostPasteCommand {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 500_000_000)

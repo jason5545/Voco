@@ -1,9 +1,16 @@
 import Foundation
 
 enum VocoModelCatalog {
+    static func usesVocoCard(_ model: any TranscriptionModel) -> Bool {
+        switch model.provider {
+        case .qwen3, .whisperMLX, .whisperCoreML, .qwen3CoreML: return true
+        default: return false
+        }
+    }
+
     static func isLocal(_ model: any TranscriptionModel) -> Bool {
         switch model.provider {
-        case .whisper, .nativeApple, .fluidAudio, .qwen3, .whisperMLX, .whisperCoreML, .qwen3CoreML:
+        case .whisper, .nativeApple, .fluidAudio, .transcribeCpp, .qwen3, .whisperMLX, .whisperCoreML, .qwen3CoreML:
             return true
         default:
             return false

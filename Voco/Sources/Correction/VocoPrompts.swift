@@ -179,7 +179,7 @@ enum VocoPrompts {
     """
 }
 
-extension AIPrompts {
+enum AIPrompts {
     static let customPromptTemplate = VocoPrompts.customPromptTemplate
     static let assistantMode = VocoPrompts.assistantMode
     static var taiwaneseChineseMode: String { VocoPrompts.taiwaneseChineseMode }

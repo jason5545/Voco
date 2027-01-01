@@ -74,7 +74,7 @@ struct RimeVocabularyImportServiceTests {
         #expect(preview.items[0].isImportable)
         #expect(preview.items[1].isSkipped)
         #expect(preview.items[1].duplicateInPreview)
-        #expect(preview.items[1].skipReasons.contains("duplicate in RIME preview"))
+        #expect(preview.items[1].skipReasons.contains(String(localized: "duplicate in RIME preview")))
     }
 
     @Test func previewSkipsUnsafeCandidates() throws {
@@ -97,11 +97,11 @@ struct RimeVocabularyImportServiceTests {
         )
 
         #expect(preview.items.allSatisfy { $0.isSkipped })
-        #expect(preview.items.contains { $0.candidate.term == "okay" && $0.skipReasons.contains("common term") })
-        #expect(preview.items.contains { $0.candidate.term == "x" && $0.skipReasons.contains("too short") })
-        #expect(preview.items.contains { $0.candidate.term == "updated." && $0.skipReasons.contains("too much punctuation") })
-        #expect(preview.items.contains { $0.candidate.term == "person@example.com" && $0.skipReasons.contains("email-like") })
-        #expect(preview.items.contains { $0.candidate.term.hasPrefix("這是一個") && $0.skipReasons.contains("sentence-like") })
+        #expect(preview.items.contains { $0.candidate.term == "okay" && $0.skipReasons.contains(String(localized: "common term")) })
+        #expect(preview.items.contains { $0.candidate.term == "x" && $0.skipReasons.contains(String(localized: "too short")) })
+        #expect(preview.items.contains { $0.candidate.term == "updated." && $0.skipReasons.contains(String(localized: "too much punctuation")) })
+        #expect(preview.items.contains { $0.candidate.term == "person@example.com" && $0.skipReasons.contains(String(localized: "email-like")) })
+        #expect(preview.items.contains { $0.candidate.term.hasPrefix("這是一個") && $0.skipReasons.contains(String(localized: "sentence-like")) })
     }
 
     @Test @MainActor func previewDoesNotMutateSwiftDataOrProtectionList() throws {

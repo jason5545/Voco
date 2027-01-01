@@ -8,14 +8,8 @@ import Testing
 @MainActor
 private final class FakeEphemeralDetector: VocoEphemeralSignalDetecting {
     var value = false
-    var values: [Bool] = []
 
-    func isEphemeral() -> Bool {
-        if !values.isEmpty {
-            return values.removeFirst()
-        }
-        return value
-    }
+    func isEphemeral() -> Bool { value }
 }
 
 @MainActor
@@ -106,17 +100,22 @@ private final class SpyAIService: AIService {
 @MainActor
 private final class SpyEnhancementService: AIEnhancementService {
     var enhanceCount = 0
+    var onConfigurationCheck: (() -> Void)?
+    var onEnhance: (() -> Void)?
 
     override func isConfigured(for configuration: EnhancementRuntimeConfiguration) -> Bool {
-        true
+        onConfigurationCheck?()
+        return true
     }
 
     override func enhance(
         _ text: String,
         configuration: EnhancementRuntimeConfiguration,
-        contextSnapshot: RecordingContextSnapshot? = nil
+        contextSnapshot: RecordingContextSnapshot? = nil,
+        vocabulary: RecordingVocabulary? = nil
     ) async throws -> AIEnhancementResult {
         enhanceCount += 1
+        onEnhance?()
         return AIEnhancementResult(
             text: "\(text)X",
             duration: 0.01,
@@ -321,6 +320,7 @@ private final class EphemeralTestFixture {
         let schema = Schema([
             Transcription.self,
             SessionMetric.self,
+            RecordingOutcome.self,
             VocabularyWord.self,
             WordReplacement.self,
         ])
@@ -816,11 +816,28 @@ struct EphemeralDictationTests {
         #expect(fixture.deliveryBox.records.map(\.isEphemeral) == [false, true])
     }
 
+    @Test func signalBeforeEnhancementSkipsRequestAndDiscardsPendingData() async throws {
+        let fixture = try EphemeralTestFixture(enhancementEnabled: true)
+        defer { fixture.tearDown() }
+        fixture.enhancement.onConfigurationCheck = { [detector = fixture.detector] in detector.value = true }
+
+        await fixture.completeDictation()
+
+        #expect(fixture.enhancement.enhanceCount == 0)
+        #expect(fixture.deliveryBox.records.first?.isEphemeral == true)
+        #expect(fixture.count(of: Transcription.self) == 0)
+        #expect(fixture.count(of: SessionMetric.self) == 0)
+        #expect(fixture.count(of: RecordingOutcome.self) == 0)
+        #expect(fixture.audioFiles().isEmpty)
+        #expect(fixture.evidenceFiles().isEmpty)
+    }
+
     @Test func signalAtPasteDeletesOnlyCurrentPendingRowAndAudio() async throws {
         let fixture = try EphemeralTestFixture(enhancementEnabled: true)
         defer { fixture.tearDown() }
         _ = try fixture.insertLegacySession()
-        fixture.detector.values = [false, false, false, false, false, false, true]
+        // 依增強完成的時點切換，避免把隱私訊號綁在查詢次數上。
+        fixture.enhancement.onEnhance = { [detector = fixture.detector] in detector.value = true }
 
         await fixture.completeDictation()
 
@@ -849,11 +866,12 @@ struct EphemeralDictationTests {
     @Test func lateCloudASRStillPastesAndPresentsNotice() async throws {
         let fixture = try EphemeralTestFixture(useCloudModel: true)
         defer { fixture.tearDown() }
-        fixture.detector.values = [false, false, false, false, false, false, true]
+        fixture.registry.fakeService.onTranscribe = { [detector = fixture.detector] in detector.value = true }
 
         await fixture.completeDictation()
 
         #expect(fixture.recorder.startCount == 1)
+        #expect(fixture.registry.fakeService.callCount == 1)
         #expect(fixture.deliveryBox.records.first?.isEphemeral == true)
         #expect(fixture.count(of: Transcription.self) == 0)
         #expect(fixture.noticeBox.titles.count == 1)

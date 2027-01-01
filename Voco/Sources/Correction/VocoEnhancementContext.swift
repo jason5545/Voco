@@ -17,7 +17,7 @@ final class VocoEnhancementContext {
         modelContext: ModelContext
     ) -> String {
         let selectedTextContext: String
-        if configuration.useSelectedTextContext,
+        if !prompt.uses(.selectedText), configuration.useSelectedTextContext,
            let selectedText = contextSnapshot?.selectedText ?? cachedSelectedText,
            !selectedText.isEmpty {
             selectedTextContext = "\n\n<CURRENTLY_SELECTED_TEXT>\n\(selectedText)\n</CURRENTLY_SELECTED_TEXT>"
@@ -25,7 +25,7 @@ final class VocoEnhancementContext {
             selectedTextContext = ""
         }
 
-        let clipboardContext = if configuration.useClipboardContext,
+        let clipboardContext = if !prompt.uses(.clipboard), configuration.useClipboardContext,
                               let clipboardText,
                               !clipboardText.isEmpty {
             "\n\n<CLIPBOARD_CONTEXT>\n\(clipboardText)\n</CLIPBOARD_CONTEXT>"
@@ -33,7 +33,7 @@ final class VocoEnhancementContext {
             ""
         }
 
-        let screenCaptureContext = if configuration.useScreenCaptureContext,
+        let screenCaptureContext = if !prompt.uses(.screen), configuration.useScreenCaptureContext,
                                    let screenText,
                                    !screenText.isEmpty {
             "\n\n<CURRENT_WINDOW_CONTEXT>\n\(screenText)\n</CURRENT_WINDOW_CONTEXT>"
@@ -105,7 +105,7 @@ final class VocoEnhancementContext {
             + recentTranscriptionsSection
             + uncertainWordsSection
             + knownASRErrorsSection
-        return prompt.finalPromptText + finalContextSection
+        return prompt.systemText + finalContextSection
     }
 
     func clear() {
@@ -121,9 +121,9 @@ extension AIEnhancementService {
             currentRuntimeConfiguration.isEnabled
         }
         set {
-            ModeManager.shared.updateCurrentEffectiveConfiguration { config in
-                config.isAIEnhancementEnabled = newValue
-            }
+            guard var config = ModeManager.shared.currentEffectiveConfiguration else { return }
+            config.isAIEnhancementEnabled = newValue
+            ModeManager.shared.updateConfiguration(config)
             objectWillChange.send()
         }
     }

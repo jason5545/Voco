@@ -2,30 +2,6 @@ import Foundation
 
 @MainActor
 enum VocoEnhancementRequester {
-    static func enhance(
-        _ service: AIEnhancementService,
-        text: String,
-        configuration: EnhancementRuntimeConfiguration,
-        contextSnapshot: RecordingContextSnapshot?
-    ) async throws -> AIEnhancementResult {
-        guard service.isEnhancementEnabled else {
-            throw EnhancementError.enhancementDisabled
-        }
-        let startTime = Date()
-        let result = try await service.makeRequestWithRetry(
-            text: text,
-            configuration: configuration,
-            contextSnapshot: contextSnapshot
-        )
-        return AIEnhancementResult(
-            text: result.text,
-            duration: Date().timeIntervalSince(startTime),
-            promptName: configuration.prompt?.title,
-            systemMessage: result.systemMessage,
-            userMessage: result.userMessage
-        )
-    }
-
     static func enhanceConservative(
         _ service: AIEnhancementService,
         text: String,

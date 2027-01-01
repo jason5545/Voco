@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import AppKit
 
@@ -310,10 +311,10 @@ private struct RuleAssistantSessionView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .background {
-                    RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                         .fill(AppTheme.Surface.materialCard)
                         .overlay {
-                            RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                                 .strokeBorder(AppTheme.Border.subtle, lineWidth: 1)
                         }
                 }
@@ -337,10 +338,10 @@ private struct RuleAssistantSessionView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background {
-                RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                     .fill(AppTheme.Surface.subtle)
                     .overlay {
-                        RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                             .strokeBorder(AppTheme.Border.subtle, lineWidth: 1)
                     }
             }
@@ -358,11 +359,11 @@ private struct RuleAssistantSessionView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background {
-                RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                     .fill(AppTheme.Surface.subtle)
                     .overlay {
-                        RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
-                            .strokeBorder(AppTheme.Border.tint, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
                     }
             }
             Spacer(minLength: 40)
@@ -415,11 +416,11 @@ private struct RuleAssistantSessionView: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+            RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                 .fill(AppTheme.Surface.materialCard)
                 .overlay {
-                    RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
-                        .strokeBorder(interactive ? AppTheme.Border.tint : AppTheme.Border.subtle, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
+                        .strokeBorder(interactive ? Color.primary.opacity(0.12) : AppTheme.Border.subtle, lineWidth: 1)
                 }
         }
     }
@@ -587,11 +588,11 @@ private struct RuleAssistantSessionView: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
-                .fill(entry.consumed ? AppTheme.Surface.card : AppTheme.Accent.fillSubtle)
+            RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
+                .fill(entry.consumed ? AppTheme.Surface.card : Color.accentColor.opacity(0.10))
                 .overlay {
-                    RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
-                        .strokeBorder(AppTheme.Border.tint, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
                 }
         }
     }
@@ -885,11 +886,11 @@ private struct RuleAssistantSessionView: View {
             .frame(minHeight: 68, maxHeight: 120)
             .padding(8)
             .background {
-                RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                     .fill(AppTheme.Surface.subtle)
                     .overlay {
-                        RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
-                            .strokeBorder(AppTheme.Border.tint, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
                     }
             }
             .disabled(state.phase.isBusy && !state.isInterruptible)

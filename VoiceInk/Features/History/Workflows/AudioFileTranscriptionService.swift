@@ -62,9 +62,13 @@ class AudioTranscriptionService: ObservableObject {
                 for: model,
                 realtimeEnabled: mode?.isRealtimeTranscriptionEnabled
             )
+            let vocabulary = CustomVocabularyService.shared.loadSavedVocabulary(from: modelContext)
             let requestContext = VocoASRRequestContext(
-                language: language,
-                prompt: model.provider == .whisper ? WhisperPrompt.resolvedPrompt(for: language) : nil,
+                base: TranscriptionRequestContext(
+                    language: language,
+                    prompt: model.provider == .whisper ? WhisperPrompt.resolvedPrompt(for: language) : nil,
+                    vocabulary: vocabulary, zoomTextPolishingEnabled: mode?.zoomTextPolishingEnabled ?? false
+                ),
                 usesQwen3AudioAdapter: false
             )
             let modeName = (mode?.isEnabled == true) ? mode?.name : nil
@@ -78,12 +82,12 @@ class AudioTranscriptionService: ObservableObject {
             )
             let rawASRText = text
             let transcriptionDuration = Date().timeIntervalSince(transcriptionStart)
-            text = TranscriptionOutputFilter.filter(text)
+            text = TranscriptionOutputFilter.filter(text, language: language)
             text = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let formattingConfiguration = ModeRuntimeResolver.transcriptionFormattingConfiguration(mode: mode)
 
             if formattingConfiguration.isTextFormattingEnabled {
-                text = ParagraphFormatter.format(text)
+                text = ParagraphFormatter.format(text, keepingLineBreaks: model.provider == .speechify)
             }
 
             let cleanedText = TranscriptionOutputFilter.applyCleanupPreferences(
@@ -104,11 +108,7 @@ class AudioTranscriptionService: ObservableObject {
 
             let audioAsset = AVURLAsset(url: url)
             let duration = CMTimeGetSeconds(try await audioAsset.load(.duration))
-            let recordingsDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[
-                0
-            ]
-            .appendingPathComponent("com.prakashjoshipax.VoiceInk")
-            .appendingPathComponent("Recordings")
+            let recordingsDirectory = AppDirectories.recordings
 
             let fileName = "retranscribed_\(UUID().uuidString).wav"
             let permanentURL = recordingsDirectory.appendingPathComponent(fileName)
@@ -199,6 +199,7 @@ class AudioTranscriptionService: ObservableObject {
                         styleGuardRejectedText: styleGuard.rejection == nil ? nil : enhancementResult.text
                     )
                     recordRetranscriptionSource(on: newTranscription)
+                    newTranscription.transcriptionStatus = TranscriptionStatus.completed.rawValue
                     modelContext.insert(newTranscription)
                     do {
                         try modelContext.save()
@@ -240,6 +241,7 @@ class AudioTranscriptionService: ObservableObject {
                         confidenceAssessment: confidenceAssessment
                     )
                     recordRetranscriptionSource(on: newTranscription)
+                    newTranscription.transcriptionStatus = TranscriptionStatus.completed.rawValue
                     modelContext.insert(newTranscription)
                     do {
                         try modelContext.save()
@@ -278,6 +280,7 @@ class AudioTranscriptionService: ObservableObject {
                     confidenceAssessment: confidenceAssessment
                 )
                 recordRetranscriptionSource(on: newTranscription)
+                newTranscription.transcriptionStatus = TranscriptionStatus.completed.rawValue
                 modelContext.insert(newTranscription)
                 do {
                     try modelContext.save()

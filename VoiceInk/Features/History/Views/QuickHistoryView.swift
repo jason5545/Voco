@@ -24,17 +24,11 @@ struct QuickHistoryView: View {
                 historyView
             }
         }
-        .frame(
-            width: 680,
-            height: viewModel.isShowingRuleAssistant ? VocoQuickHistoryRuleAssistantView.panelHeight : 470
-        )
-        .background {
-            VisualEffectView(material: .sidebar, blendingMode: .behindWindow)
-            AppTheme.Surface.window.opacity(0.50)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
+        .frame(width: 760, height: viewModel.isShowingRuleAssistant ? VocoQuickHistoryRuleAssistantView.panelHeight : 530)
+        .background(AppSurfaceBackground())
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+            RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                 .strokeBorder(AppTheme.Border.control.opacity(0.55), lineWidth: 1)
         }
         .onAppear {
@@ -81,19 +75,36 @@ struct QuickHistoryView: View {
         }
     }
 
+    /// The History rows: click highlights, double-click pastes, ⌘↵ opens.
     private var resultsList: some View {
         ScrollViewReader { proxy in
-            HistoryList {
-                ForEach(viewModel.filteredTranscriptions) { transcription in
-                    HistoryTranscriptionRow(
-                        transcription: transcription,
-                        isSelected: viewModel.selectedID == transcription.id,
-                        onSelect: { viewModel.selectedID = transcription.id },
-                        onPaste: { onPaste(transcription) }
-                    )
-                    .id(transcription.id)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(HistoryListEntry.entries(for: viewModel.filteredTranscriptions)) { entry in
+                        switch entry {
+                        case .heading(let section):
+                            HistoryDayHeading(section: section)
+                        case .row(let transcription, let isFirst, let isLast):
+                            HistoryTranscriptRow(
+                                transcription: transcription,
+                                showsSeparator: !isFirst,
+                                isHighlighted: viewModel.selectedID == transcription.id,
+                                onPaste: { onPaste(transcription) },
+                                onTap: { viewModel.selectedID = transcription.id },
+                                onOpen: { openDetail(transcription) }
+                            )
+                            .historyCardSlice(isFirst: isFirst, isLast: isLast)
+                            .padding(.bottom, isLast ? 16 : 0)
+                            .id(transcription.id)
+                        }
+                    }
                 }
+                .padding(.horizontal, 14)
+                .padding(.top, HistoryLayout.listTopInset)
+                .padding(.bottom, HistoryLayout.listBottomInset)
             }
+            .scrollIndicators(.never)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: viewModel.keyboardSelectionID) { _, selectedID in
                 guard let selectedID else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
@@ -103,31 +114,37 @@ struct QuickHistoryView: View {
         }
     }
 
+    private func openDetail(_ transcription: Transcription) {
+        viewModel.selectedID = transcription.id
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+            viewModel.isShowingDetail = true
+        }
+    }
+
     @ViewBuilder
     private var detailView: some View {
         if let transcription = viewModel.selectedTranscription {
-            TranscriptionDetailView(
+            HistoryTranscriptDetail(
                 transcription: transcription,
-                isInfoPresented: $viewModel.isShowingInfo,
-                onBack: {
+                chrome: .panel(onBack: {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
                         viewModel.isShowingDetail = false
                     }
-                },
-                onTranscriptionUpdated: { viewModel.reload(selecting: $0) },
-                presentation: .quickPanel,
+                }),
                 onPaste: { onPaste(transcription) },
                 onRuleAssistant: {
                     viewModel.isShowingInfo = false
                     viewModel.isShowingRuleAssistant = true
-                }
+                },
+                onTranscriptionUpdated: { viewModel.reload(selecting: $0) }
             )
+            .id(transcription.id)
         }
     }
 
     private var keyboardHints: some View {
         HStack(spacing: 10) {
-            HistoryCommandButton("Details", shortcut: "⌘↵") {
+            GlassCommandButton("Details", shortcut: "⌘↵") {
                 if viewModel.selectedTranscription != nil {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
                         viewModel.isShowingDetail = true
@@ -137,7 +154,7 @@ struct QuickHistoryView: View {
 
             Spacer()
 
-            HistoryCommandButton("Paste Text", shortcut: "↵") {
+            GlassCommandButton("Paste Text", shortcut: "↵") {
                 if let transcription = viewModel.selectedTranscription {
                     onPaste(transcription)
                 }

@@ -324,7 +324,12 @@ class VoiceInkMigrationService {
             guard let account = item[kSecAttrAccount as String] as? String,
                   let data = item[kSecValueData as String] as? Data else { continue }
 
-            if keychainService.exists(forKey: account) {
+            guard let exists = keychainService.exists(forKey: account) else {
+                success = false
+                result.errors.append("無法確認鑰匙圈項目是否已存在，已略過")
+                continue
+            }
+            if exists {
                 logger.info("Keychain item '\(account)' already exists in Voco, skipping")
                 continue
             }

@@ -3,8 +3,13 @@ import SwiftData
 
 @Model
 final class SessionMetric {
+    // Speeds up the Insights load and the lookup before every insert.
+    #Index<SessionMetric>([\.timestamp], [\.transcriptionId])
+
     var id: UUID = UUID()
     var transcriptionId: UUID = UUID()
+    // Indexes don't change the version hash, so this triggers their migration. Change only with the indexes.
+    @Attribute(hashModifier: "indexed-v1")
     var timestamp: Date = Date()
     var source: String?
     var wordCount: Int = 0
@@ -50,6 +55,9 @@ final class SessionMetric {
     var finalPastedCharacterCount: Int = 0
     var finalPastedWordCount: Int = 0
     var pasteCommandPosted: Bool?
+    /// The app the text was pasted into. Optional so existing stores upgrade automatically.
+    var targetAppBundleID: String?
+    var targetAppName: String?
 
     init(
         transcriptionId: UUID,
@@ -64,6 +72,8 @@ final class SessionMetric {
         aiEnhancementModelName: String?,
         enhancementDuration: TimeInterval?,
         enhancementEstimatedTokenCount: Int? = nil,
+        targetAppBundleID: String? = nil,
+        targetAppName: String? = nil,
         asrEngineID: String? = nil,
         languageMode: String? = nil,
         activeContextIDs: [String] = [],
@@ -144,5 +154,7 @@ final class SessionMetric {
         self.finalPastedCharacterCount = finalPastedCharacterCount
         self.finalPastedWordCount = finalPastedWordCount
         self.pasteCommandPosted = pasteCommandPosted
+        self.targetAppBundleID = targetAppBundleID
+        self.targetAppName = targetAppName
     }
 }

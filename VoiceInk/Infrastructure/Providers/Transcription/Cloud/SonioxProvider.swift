@@ -1,6 +1,5 @@
 import Foundation
 import LLMkit
-import SwiftData
 
 struct SonioxProvider: CloudProvider {
     let modelProvider: ModelProvider = .soniox
@@ -8,19 +7,35 @@ struct SonioxProvider: CloudProvider {
     let languageCodes: [String]? = [
         "af", "sq", "ar", "az", "eu", "be", "bn", "bs", "bg", "ca",
         "zh", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "gl",
-        "de", "el", "gu", "he", "hi", "hu", "id", "it", "ja", "kn",
-        "kk", "ko", "lv", "lt", "mk", "ms", "ml", "mr", "no", "fa",
-        "pl", "pt", "pa", "ro", "ru", "sr", "sk", "sl", "es", "sw",
-        "sv", "tl", "ta", "te", "th", "tr", "uk", "ur", "vi", "cy",
+        "de", "el", "gu", "he", "hi", "hu", "is", "id", "it", "ja",
+        "kn", "kk", "ko", "lv", "lt", "mk", "ms", "ml", "mr", "no",
+        "fa", "pl", "pt", "pa", "ro", "ru", "sr", "sk", "sl", "es",
+        "su", "sw", "sv", "tl", "ta", "te", "th", "tr", "uk", "ur",
+        "uz", "vi", "cy",
     ]
     let includesAutoDetect: Bool = true
+
+    // Soniox caps context at ~10,000 characters.
+    static let vocabularyCharacterBudget = 8_000
+
+    static func limitedVocabulary(_ terms: [String]) -> [String] {
+        var remaining = vocabularyCharacterBudget
+        var result: [String] = []
+        for term in terms {
+            let cost = term.count + 3
+            guard cost <= remaining else { break }
+            result.append(term)
+            remaining -= cost
+        }
+        return result
+    }
 
     var models: [CloudModel] {
         [
             CloudModel(
-                name: "stt-async-v5",
-                displayName: "Soniox V5",
-                description: "Soniox transcription model v5 with improved accuracy and structured data formatting",
+                name: "stt-async-v6",
+                displayName: "Soniox V6",
+                description: "Soniox transcription model v6 with improved dictation accuracy, multilingual recognition, and context handling",
                 provider: .soniox,
                 isMultilingual: true,
                 supportsStreaming: true,
@@ -39,14 +54,14 @@ struct SonioxProvider: CloudProvider {
             apiKey: apiKey,
             model: model,
             language: language,
-            customVocabulary: customVocabulary,
+            customVocabulary: Self.limitedVocabulary(customVocabulary),
             maxWaitSeconds: timeout,
             timeout: timeout
         )
     }
 
-    func makeStreamingProvider(modelContext: ModelContext) -> (any StreamingTranscriptionProvider)? {
-        SonioxStreamingProvider(modelContext: modelContext)
+    func makeStreamingProvider(vocabulary: RecordingVocabulary) -> (any StreamingTranscriptionProvider)? {
+        SonioxStreamingProvider(customVocabulary: Self.limitedVocabulary(vocabulary.terms))
     }
 
     func verifyAPIKey(_ key: String) async -> (isValid: Bool, errorMessage: String?) {

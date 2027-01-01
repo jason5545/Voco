@@ -1,6 +1,5 @@
 import Foundation
 import LLMkit
-import SwiftData
 
 struct SpeechmaticsProvider: CloudProvider {
     let modelProvider: ModelProvider = .speechmatics
@@ -15,18 +14,30 @@ struct SpeechmaticsProvider: CloudProvider {
     ]
     let includesAutoDetect: Bool = true
 
+    static let melia1ModelName = "speechmatics-melia-1"
+    static let maxVocabularyTerms = 1_000
+
     var models: [CloudModel] {
         [
             CloudModel(
                 name: "speechmatics-enhanced",
-                displayName: "Speechmatics",
+                displayName: "Speechmatics Enhanced",
                 description:
                     "Speechmatics enhanced accuracy transcription with real-time streaming and 50+ language support",
                 provider: .speechmatics,
                 isMultilingual: true,
                 supportsStreaming: true,
                 supportedLanguages: LanguageDictionary.forProvider(isMultilingual: true, provider: .speechmatics)
-            )
+            ),
+            CloudModel(
+                name: Self.melia1ModelName,
+                displayName: "Speechmatics Melia 1",
+                description:
+                    "Speechmatics multilingual model (preview) that follows language switches mid-sentence. Recorded audio only; doesn't use your Dictionary yet",
+                provider: .speechmatics,
+                isMultilingual: true,
+                supportedLanguages: ["auto": String(localized: "Auto-detect")]
+            ),
         ]
     }
 
@@ -34,19 +45,23 @@ struct SpeechmaticsProvider: CloudProvider {
         audioData: Data, fileName: String, apiKey: String, model: String, language: String?,
         customVocabulary: [String], timeout: TimeInterval
     ) async throws -> String {
+        let isMelia = model == Self.melia1ModelName
         return try await SpeechmaticsClient.transcribe(
             audioData: audioData,
             fileName: fileName,
             apiKey: apiKey,
-            language: language,
-            customVocabulary: customVocabulary,
+            // Melia requires "multi" and detects the language per word
+            language: isMelia ? "multi" : language,
+            operatingPoint: isMelia ? "melia-1" : "enhanced",
+            // Melia doesn't support additional_vocab yet
+            customVocabulary: isMelia ? [] : Array(customVocabulary.prefix(Self.maxVocabularyTerms)),
             maxWaitSeconds: timeout,
             timeout: timeout
         )
     }
 
-    func makeStreamingProvider(modelContext: ModelContext) -> (any StreamingTranscriptionProvider)? {
-        SpeechmaticsStreamingProvider(modelContext: modelContext)
+    func makeStreamingProvider(vocabulary: RecordingVocabulary) -> (any StreamingTranscriptionProvider)? {
+        SpeechmaticsStreamingProvider(customVocabulary: Array(vocabulary.terms.prefix(Self.maxVocabularyTerms)))
     }
 
     func verifyAPIKey(_ key: String) async -> (isValid: Bool, errorMessage: String?) {

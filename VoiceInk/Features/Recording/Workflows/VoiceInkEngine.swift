@@ -16,12 +16,17 @@ class VoiceInkEngine: NSObject, ObservableObject {
         }
     }
 
-    @Published var recordingState: RecordingState = .idle
+    @Published var recordingState: RecordingState = .idle {
+        didSet {
+            guard oldValue != recordingState else { return }
+            ShortcutDiagnostics.notice("recording-state old=\(oldValue) new=\(recordingState) visible=\(recorderUIManager?.isRecorderPanelVisible ?? false) startID=\(activeRecordingStartID?.uuidString ?? "none")")
+        }
+    }
     @Published var shouldCancelRecording = false
     @Published var partialTranscript: String = ""
     var currentSession: TranscriptionSession?
     private var currentSessionTranscriptionConfiguration: TranscriptionRuntimeConfiguration?
-    private var activeRecordingStartID: UUID?
+    private(set) var activeRecordingStartID: UUID?
     private var activePipelineTranscriptionID: UUID?
     private var canceledPipelineTranscriptionIDs = Set<UUID>()
     private var activeRecordingUseCase: RecordingUseCase = .newSession
@@ -70,7 +75,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
         self.transcriptionModelManager = transcriptionModelManager
         self.enhancementService = enhancementService
         self.recorder = recorder ?? Recorder()
-        self.dictationPrivacy = dictationPrivacy ?? VocoDictationPrivacyController(cleanStaleRecordings: true)
+        self.dictationPrivacy = dictationPrivacy ?? VocoDictationPrivacyController(cleanStaleRecordings: !VoiceInkApp.isRunningTests)
         self.screenTextProvider = screenTextProvider
         if let aiService = enhancementService?.getAIService() {
             self.assistantChat = AssistantChatService(
@@ -82,7 +87,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
         }
 
         self.recordingsDirectory = recordingsDirectory
-            ?? AppIdentifiers.appSupportDirectory.appendingPathComponent("Recordings")
+            ?? AppDirectories.recordings
 
         self.serviceRegistry = serviceRegistry ?? VocoTranscriptionServiceRegistry(
             modelProvider: whisperModelManager,
@@ -126,16 +131,31 @@ class VoiceInkEngine: NSObject, ObservableObject {
         }
 
         if recordingState == .recording {
+            // 等待錄音裝置停止時，下一次錄音可能已經取代這一段的狀態。
+            let audioURL = recordedFile
+            let store = activeRecordingContextStore
+            let tasks = activeRecordingContextTasks
+            let session = currentSession
+            let configuration = currentSessionTranscriptionConfiguration
+                ?? ModeRuntimeResolver.transcriptionConfiguration(transcriptionModelManager: transcriptionModelManager)
             activePipelineUseCase = activeRecordingUseCase
             activeRecordingUseCase = .newSession
             activeRecordingStartID = nil
             partialTranscript = ""
             recordingState = .transcribing
             await recorder.stopRecording()
-            dictationPrivacy.refreshSignal()
-            await waitForEditModeDetectionIfNeeded()
+            if recordedFile == audioURL {
+                dictationPrivacy.refreshSignal()
+                await waitForEditModeDetectionIfNeeded()
+            }
+            guard recordedFile == audioURL else {
+                tasks.forEach { $0.cancel() }
+                store?.vocabularyPreparation.finish()
+                session?.cancel()
+                return
+            }
 
-            if let recordedFile {
+            if let recordedFile = audioURL {
                 if !shouldCancelRecording {
                     let transcription = makeRecordingTranscription(
                         for: recordedFile,
@@ -157,7 +177,10 @@ class VoiceInkEngine: NSObject, ObservableObject {
                     await runPipeline(
                         on: transcription,
                         audioURL: recordedFile,
-                        contextStore: activeRecordingContextStore,
+                        transcriptionConfiguration: configuration,
+                        session: session,
+                        contextStore: store,
+                        contextTasks: tasks,
                         sendAfterPaste: sendAfterPaste
                     )
                 } else {
@@ -195,14 +218,22 @@ class VoiceInkEngine: NSObject, ObservableObject {
                 dictationPrivacy.endSession()
                 return
             }
-            guard await passesRecordingPreflight() else {
-                dictationPrivacy.endSession()
-                return
-            }
-
             StartupTracer.checkpoint("toggleRecord_permission_granted")
             let startID = UUID()
             activeRecordingStartID = startID
+            self.recordingState = .starting
+            guard await passesRecordingPreflight() else {
+                if activeRecordingStartID == startID {
+                    activeRecordingStartID = nil
+                    dictationPrivacy.endSession()
+                }
+                return
+            }
+            guard activeRecordingStartID == startID, !shouldCancelRecording else { return }
+            guard recorderUIManager?.isRecorderPanelVisible == true else {
+                await cancelRecording()
+                return
+            }
             let capturedApp = NSWorkspace.shared.frontmostApplication
             capturedFrontAppPID = capturedApp?.processIdentifier
             cacheEditModeAppContext(capturedAppName: capturedApp?.localizedName)
@@ -213,6 +244,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
 
             if isEphemeralDictation {
                 await activeModeTask.value
+                guard activeRecordingStartID == startID, !shouldCancelRecording else { return }
                 let resolution = ModeRuntimeResolver.transcriptionModelResolution(
                     transcriptionModelManager: transcriptionModelManager
                 )
@@ -300,8 +332,6 @@ class VoiceInkEngine: NSObject, ObservableObject {
                                 return
                             }
 
-                            self.startRecordingContextCapture()
-
                             let modelResolution = ModeRuntimeResolver.transcriptionModelResolution(
                                 transcriptionModelManager: self.transcriptionModelManager
                             )
@@ -329,6 +359,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
                                 return
                             }
 
+                            self.startRecordingContextCapture(language: transcriptionConfiguration.language)
                             if self.serviceRegistry.shouldUseRealtimeTranscription(for: transcriptionConfiguration) {
                                 let session = self.serviceRegistry.createSession(
                                     for: transcriptionConfiguration,
@@ -350,7 +381,8 @@ class VoiceInkEngine: NSObject, ObservableObject {
                                     self.dictationPrivacy.markCloudASR()
                                 }
                                 let realCallback = try await session.prepare(
-                                    configuration: transcriptionConfiguration
+                                    configuration: transcriptionConfiguration,
+                                    vocabulary: self.activeRecordingContextStore?.vocabularyPreparation.current ?? RecordingVocabulary()
                                 )
 
                                 guard self.activeRecordingStartID == startID,
@@ -439,6 +471,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
 
                         } catch {
                             activeModeTask.cancel()
+                            guard self.activeRecordingStartID == startID else { return }
                             self.logger.error("Recording failed to start: \(error, privacy: .public)")
                             let audioFailure = self.recordingAudioFailure(for: error)
                             if audioFailure == nil {
@@ -550,16 +583,17 @@ class VoiceInkEngine: NSObject, ObservableObject {
 
     // MARK: - Recording Context
 
-    private func startRecordingContextCapture() {
+    private func startRecordingContextCapture(language: String) {
         clearActiveRecordingContext()
         guard !isEphemeralDictation else { return }
 
-        let store = RecordingContextSnapshotStore()
+        let store = RecordingContextSnapshotStore(savedVocabulary: CustomVocabularyService.shared.loadSavedVocabulary(from: modelContext))
         let editModeDetectionTask = forkState.editModeDetectionTask
         let targetPID = capturedFrontAppPID
         activeRecordingContextStore = store
         activeRecordingContextTasks = RecordingContextCaptureService.startCapture(
             into: store,
+            language: language,
             selectedTextProvider: { [weak self] in
                 guard let self else { return nil }
                 if let editModeDetectionTask {
@@ -587,6 +621,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
     private func clearActiveRecordingContext() {
         activeRecordingContextTasks.forEach { $0.cancel() }
         activeRecordingContextTasks.removeAll()
+        activeRecordingContextStore?.vocabularyPreparation.finish()
         activeRecordingContextStore = nil
     }
 
@@ -604,31 +639,35 @@ class VoiceInkEngine: NSObject, ObservableObject {
     private func runPipeline(
         on transcription: Transcription,
         audioURL: URL,
+        transcriptionConfiguration: TranscriptionRuntimeConfiguration?,
+        session: TranscriptionSession?,
         contextStore: RecordingContextSnapshotStore?,
+        contextTasks: [Task<Void, Never>],
         sendAfterPaste: Bool
     ) async {
         dictationPrivacy.refreshSignal()
         defer {
+            contextTasks.forEach { $0.cancel() }
+            contextStore?.vocabularyPreparation.finish()
             dictationPrivacy.discardPendingTranscriptionIfNeeded(in: modelContext)
             dictationPrivacy.removeRecordingIfNeeded(at: audioURL)
             dictationPrivacy.endSession()
         }
 
-        guard
-            let transcriptionConfiguration = currentSessionTranscriptionConfiguration
-                ?? ModeRuntimeResolver.transcriptionConfiguration(transcriptionModelManager: transcriptionModelManager)
-        else {
+        guard let transcriptionConfiguration else {
             transcription.text = String(localized: "Transcription Failed: No model selected")
             transcription.transcriptionStatus = TranscriptionStatus.failed.rawValue
             if !isEphemeralDictation {
+                SessionMetricRecorder.recordOutcome(of: transcription, in: modelContext)
                 try? modelContext.save()
+                DashboardStatsCache.statsDidChange()
+                NotificationManager.shared.showNotification(title: transcription.text, type: .error, duration: 5.0)
             }
             recordingState = .idle
             activePipelineUseCase = .newSession
             return
         }
 
-        let session = currentSession
         let transcriptionID = transcription.id
         activePipelineTranscriptionID = transcriptionID
 
@@ -643,6 +682,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
             transcription: transcription,
             audioURL: audioURL,
             transcriptionConfiguration: transcriptionConfiguration,
+            contextStore: contextStore,
             formattingConfiguration: {
                 ModeRuntimeResolver.transcriptionFormattingConfiguration()
             },
@@ -855,9 +895,11 @@ class VoiceInkEngine: NSObject, ObservableObject {
         )
 
         modelContext.insert(transcription)
+        SessionMetricRecorder.recordOutcome(of: transcription, in: modelContext)
 
         do {
             try modelContext.save()
+            DashboardStatsCache.statsDidChange()
             NotificationCenter.default.post(name: .transcriptionCreated, object: transcription)
         } catch {
             logger.error("Failed to save canceled recording: \(error, privacy: .public)")
@@ -923,7 +965,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
 
             // Preserve an already-warm XPC model immediately, while retaining the
             // debounce below before any new model preparation begins.
-            await aiService.voiceInkRefineService.keepPreparedModelWarmForRecording()
+            await VoiceInkRefineService.keepPreparedModelWarmForRecording()
 
             do {
                 try await Task.sleep(for: .milliseconds(450))
@@ -947,7 +989,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
                 return
             }
 
-            await aiService.voiceInkRefineService.prepareForRecording()
+            await VoiceInkRefineService.service(named: configuration.modelName)?.prepareForRecording()
         }
     }
 
@@ -979,10 +1021,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
 
         await preparationTask?.value
         if !dictationPrivacy.shouldSkipRefineCleanup {
-            await enhancementService?
-                .getAIService()?
-                .voiceInkRefineService
-                .unloadPreparedModelIfNeeded()
+            await VoiceInkRefineService.unloadPreparedModelIfNeeded()
         }
     }
 

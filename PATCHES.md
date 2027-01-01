@@ -4,7 +4,25 @@ Repository: `jason5545/Voco` (`main`). Upstream: `Beingpax/VoiceInk`.
 
 Refactor plan: [Voco/Docs/refactor-plan.md](Voco/Docs/refactor-plan.md).
 
-## Upstream baseline
+## 2027/1/1 同步 VoiceInk 2.31（231）
+
+- 本次從 `f59f312e` 合併 `Beingpax/VoiceInk` 的 `403eebfea847f1f4382c85d29434897fc2384047`。共同基準為 `22e5ec54`，納入 230 個上游 commit。實際合併有 59 個雙方修改的檔案、15 個上游已刪除的檔案。
+- 快速鍵採用上游事件監聽與中斷復原。主、副錄音鍵與模式鍵沿用 `VocoShortcutActivationPolicy`，Fn 切換模式按下就錄，只有雙擊模式等放開。保留滑鼠中鍵、快速連按取消、RNNoise、Edit Mode、無痕聽寫與共用的模型預熱服務。
+- 新版模型列表接回 Qwen3、Whisper MLX 和 Core ML 卡片。保留選單列的語言選擇。新歷史紀錄和快速歷史紀錄均可開啟規則助手，並顯示校正資訊。上游雲端模型介面已取代舊的獨立卡片。
+- 上游詞庫替換依原稿一次比對，僅載入啟用的規則。保留停用候選、詞庫清理的分組條件、備份的學習欄位和 Voco 的單次中文校正。上游 Auto Learn 仍關閉。畫面人名預設關閉。剪貼簿貼上保留 Voco 的目標視窗檢查、選取範圍檢查、還原與無痕處理。
+- Release 沿用 Voco 原資料目錄與 CloudKit 容器，Debug 資料庫放在獨立子目錄。保留轉錄、統計和詞庫欄位，新增原始文字、目標 App 與失敗／取消記錄。測試主機使用記憶體資料庫。更新來源與自動檢查設定維持原值。
+- 上游 23 個套件版本均未改動，另外保留 Voco 原本的 SwiftyOpenCC、SelectedTextKit、AXSwift 和 KeySender。上游字串目錄保持原樣，從 Voco 的 overrides 產生合併目錄，新增 85 筆正體中文翻譯。
+
+### 本次驗證
+
+- Debug 測試建置與 Release 建置通過。Release 產物為 `com.jasonchien.Voco` 2.31（231）。
+- 單元測試共 602 項，601 項通過、0 項失敗、1 項略過。略過的是需要外部服務的規則助手測試。Fn 單鍵按下啟動、連按取消、連續 100 次模擬啟動、詞庫分組、Edit Mode、備份、舊提示轉換及無痕聽寫均通過。
+- 以合成音檔實際執行 Qwen3-ASR 解碼，確認 adapter 載入並套用。測試音檔及權重均未納入版本庫。
+- 依合併前後的 SwiftData 欄位建立隔離的測試資料庫，檢查舊版轉錄、貼上稿、統計、詞彙與停用候選皆保留，且新版能寫入錄音結果。未使用日用資料庫。
+- Python 自動套用工具 61 項、在地化 7 項測試均通過。產生的字串目錄與來源一致。
+- 實體 Fn 錄音、跨 App 貼上及真實選取文字的 Edit Mode 尚未實機驗收。
+
+## 2026/10 舊版合併基準
 
 - Reviewed upstream commit: `22e5ec5479b712797c3b338fcb875961e58800b6` (`22e5ec54`).
 - Merge base before stage 1: `8e31ffaacfc64d4f90805a0412e34de714d31fc9`.

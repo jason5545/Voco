@@ -4,15 +4,20 @@ import UniformTypeIdentifiers
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     weak var menuBarManager: MenuBarManager?
+    weak var engine: VoiceInkEngine?
+
+    private static let terminationCleanupTimeout: Duration = .seconds(3)
+    private var hasRepliedToTermination = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !VoiceInkApp.isRunningTests else { return }
         menuBarManager?.applyActivationPolicy()
 
         // VoiceInk → Voco data migration (one-time, first launch only)
         if VoiceInkMigrationService.shared.needsMigration {
             Task {
                 // Run VoiceInk migration first (copies UserDefaults, SwiftData, etc.)
-                await VoiceInkMigrationService.shared.migrateIfNeeded()
+                _ = await VoiceInkMigrationService.shared.migrateIfNeeded()
                 // XVoice migration after UserDefaults are available
                 VoiceInkMigrationService.shared.migrateXVoiceAPIKeyIfNeeded()
             }
@@ -39,6 +44,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let engine else { return .terminateNow }
+
+        // GGML aborts at exit if a local model still holds GPU memory, so free models first.
+        Task { @MainActor in
+            await engine.resetRecordingSession()
+            self.replyToTermination()
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.terminationCleanupTimeout)
+            self.replyToTermination()
+        }
+        return .terminateLater
+    }
+
+    private func replyToTermination() {
+        guard !hasRepliedToTermination else { return }
+        hasRepliedToTermination = true
+        NSApp.reply(toApplicationShouldTerminate: true)
     }
 
     // Stash URL when app cold-starts to avoid spawning a new window/tab

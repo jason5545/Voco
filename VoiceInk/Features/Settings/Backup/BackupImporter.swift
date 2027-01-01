@@ -39,20 +39,22 @@ enum BackupImporter {
             )
         }
 
-        if categories.contains(.prompts) {
-            enhancementService.customPrompts = backup.customPrompts
+        if categories.contains(.prompts), let customPrompts = backup.customPrompts {
+            enhancementService.customPrompts = customPrompts
+            // Prompts from older backups are in an older format.
+            enhancementService.migratePromptsIfNeeded(importedFormat: backup.promptFormat ?? 0)
             shouldRepairModePromptSelections = true
-            print("Successfully imported \(backup.customPrompts.count) prompts.")
+            print("Successfully imported \(customPrompts.count) prompts.")
         }
 
-        if categories.contains(.modes) {
+        if categories.contains(.modes), let modeConfigs = backup.modeConfigs {
             let modeManager = ModeManager.shared
             for config in modeManager.configurations {
                 ShortcutStore.removeShortcutStorage(for: .mode(config.id))
             }
 
-            modeManager.configurations = backup.modeConfigs
-            let importedModeIds = Set(backup.modeConfigs.map(\.id))
+            modeManager.configurations = modeConfigs
+            let importedModeIds = Set(modeConfigs.map(\.id))
 
             if let shortcuts = backup.modeShortcuts {
                 for (idString, shortcutBackup) in shortcuts {
@@ -76,7 +78,7 @@ enum BackupImporter {
                     _ = emojiManager.addCustomEmoji(emoji)
                 }
             }
-            print("Successfully imported \(backup.modeConfigs.count) Mode configurations.")
+            print("Successfully imported \(modeConfigs.count) Mode configurations.")
         }
 
         if shouldRepairModePromptSelections {
@@ -188,12 +190,6 @@ enum BackupImporter {
         if let audioDelay = general.audioResumptionDelay {
             mediaController.audioResumptionDelay = audioDelay
         }
-        if let experimentalEnabled = general.isExperimentalFeaturesEnabled {
-            UserDefaults.standard.set(experimentalEnabled, forKey: "isExperimentalFeaturesEnabled")
-            if experimentalEnabled == false {
-                playbackController.isPauseMediaEnabled = false
-            }
-        }
         if let textFormattingEnabled = general.isTextFormattingEnabled {
             UserDefaults.standard.set(textFormattingEnabled, forKey: keyIsTextFormattingEnabled)
         }
@@ -206,7 +202,7 @@ enum BackupImporter {
                 forKey: "clipboardRestoreDelay"
             )
         }
-        if let pasteMethodRawValue = general.pasteMethodRawValue,
+        if let pasteMethodRawValue = general.pasteMethod ?? general.pasteMethodRawValue,
            let pasteMethod = PasteMethod(rawValue: pasteMethodRawValue) {
             PasteMethod.setCurrent(pasteMethod)
         } else if let appleScriptPaste = general.useAppleScriptPaste {
@@ -218,30 +214,33 @@ enum BackupImporter {
         if let personalStyleGuardEnabled = general.personalStyleGuardEnabled {
             PersonalStyleGuardService.setEnabled(personalStyleGuardEnabled)
         }
+        if let enabled = general.smartPunctuationEnabled {
+            UserDefaults.standard.set(enabled, forKey: SmartPunctuation.settingsKey)
+        }
         if let finishAndSendKey = general.finishAndSendKey.flatMap(FinishAndSendKey.init(rawValue:)) {
             UserDefaults.standard.set(finishAndSendKey.rawValue, forKey: FinishAndSendSettings.key)
         }
-        let importedReviewSchedule = general.autoLearnReviewSchedule.flatMap {
-            AutoLearnReviewSchedule(rawValue: $0)
+        if let screenVocabularyEnabled = general.isScreenVocabularyEnabled {
+            UserDefaults.standard.set(screenVocabularyEnabled, forKey: ScreenVocabularySettings.isEnabledKey)
         }
-        if let importedReviewSchedule {
-            UserDefaults.standard.set(importedReviewSchedule.rawValue, forKey: AutoLearnSettings.reviewScheduleKey)
-        }
+        guard VocoAutoLearnPolicy.isEnabled else { return }
         if let autoLearnEnabled = general.isAutoLearnDictionaryEnabled {
             UserDefaults.standard.set(autoLearnEnabled, forKey: AutoLearnSettings.isEnabledKey)
         }
-        if let provider = general.autoLearnProvider {
-            UserDefaults.standard.set(provider, forKey: AutoLearnSettings.providerKey)
+        if let minimumCorrections = general.autoLearnMinimumCorrections {
+            UserDefaults.standard.set(AutoLearnSettings.clampedMinimumCorrections(minimumCorrections),
+                forKey: AutoLearnSettings.minimumCorrectionsKey)
         }
-        if let model = general.autoLearnModel {
-            UserDefaults.standard.set(model, forKey: AutoLearnSettings.modelKey)
+        let reviewMode = general.autoLearnAIReviewMode.flatMap(AutoLearnSettings.AIReviewMode.init(rawValue:))
+        if let reviewMode {
+            UserDefaults.standard.set(reviewMode.rawValue, forKey: AutoLearnSettings.aiReviewModeKey)
         }
-        if general.isAutoLearnDictionaryEnabled != nil || importedReviewSchedule != nil {
+        if general.isAutoLearnDictionaryEnabled != nil || general.autoLearnMinimumCorrections != nil || reviewMode != nil {
             Task {
                 if let autoLearnEnabled = general.isAutoLearnDictionaryEnabled {
                     await AutoLearnService.shared.settingDidChange(isEnabled: autoLearnEnabled)
                 } else {
-                    await AutoLearnService.shared.reviewScheduleDidChange()
+                    await AutoLearnService.shared.suggestionThresholdDidChange()
                 }
             }
         }

@@ -13,6 +13,7 @@ struct ModeConfigDraft {
     var selectedTranscriptionModelName: String?
     var isRealtimeTranscriptionEnabled: Bool
     var selectedLanguage: String?
+    var zoomTextPolishingEnabled: Bool
     var isTextFormattingEnabled: Bool
     var punctuationCleanupMode: PunctuationCleanupMode
     var lowercaseTranscription: Bool
@@ -46,6 +47,7 @@ struct ModeConfigDraft {
             selectedTranscriptionModelName = inheritedConfig?.selectedTranscriptionModelName
             isRealtimeTranscriptionEnabled = true
             selectedLanguage = inheritedConfig?.selectedLanguage
+            zoomTextPolishingEnabled = false
             isTextFormattingEnabled = true
             punctuationCleanupMode = .keep
             lowercaseTranscription = false
@@ -75,6 +77,7 @@ struct ModeConfigDraft {
             selectedTranscriptionModelName = latestConfig.selectedTranscriptionModelName
             isRealtimeTranscriptionEnabled = latestConfig.isRealtimeTranscriptionEnabled
             selectedLanguage = latestConfig.selectedLanguage
+            zoomTextPolishingEnabled = latestConfig.zoomTextPolishingEnabled
             isTextFormattingEnabled = latestConfig.isTextFormattingEnabled
             punctuationCleanupMode = latestConfig.punctuationCleanupMode
             lowercaseTranscription = latestConfig.lowercaseTranscription
@@ -111,7 +114,7 @@ struct ModeConfigDraft {
         }
 
         if provider == .voiceInkRefine {
-            selectedAIModel = provider.defaultModel
+            selectedAIModel = VoiceInkRefineService.resolvedModelName(selectedAIModel)
             return
         }
 
@@ -188,6 +191,7 @@ struct ModeConfigDraft {
                 selectedTranscriptionModelName: selectedTranscriptionModelName,
                 isRealtimeTranscriptionEnabled: isRealtimeTranscriptionEnabled,
                 selectedLanguage: selectedLanguage,
+                zoomTextPolishingEnabled: zoomTextPolishingEnabled,
                 useClipboardContext: useClipboardContext,
                 useSelectedTextContext: useSelectedTextContext,
                 useScreenCapture: useScreenCapture,
@@ -215,6 +219,7 @@ struct ModeConfigDraft {
             updatedConfig.selectedTranscriptionModelName = selectedTranscriptionModelName
             updatedConfig.isRealtimeTranscriptionEnabled = isRealtimeTranscriptionEnabled
             updatedConfig.selectedLanguage = selectedLanguage
+            updatedConfig.zoomTextPolishingEnabled = zoomTextPolishingEnabled
             updatedConfig.isTextFormattingEnabled = isTextFormattingEnabled
             updatedConfig.punctuationCleanupMode = punctuationCleanupMode
             updatedConfig.lowercaseTranscription = lowercaseTranscription
