@@ -93,6 +93,12 @@
             "state": "translated",
             "value": "其中大部分用在了 %1$@ 和 %2$@，通常在 %3$@ 之间。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大多數文字都輸入到 %1$@ 和 %2$@，最常聽寫的時段是%3$@。"
+          }
         }
       }
     },
@@ -121,6 +127,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "其中大部分用在了 %1$@ 和 %2$@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大多數文字都輸入到 %1$@ 和 %2$@。"
           }
         }
       }
@@ -151,6 +163,12 @@
             "state": "translated",
             "value": "其中大部分用在了 %1$@，通常在 %2$@ 之间。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大多數文字都輸入到 %1$@，最常聽寫的時段是%2$@。"
+          }
         }
       }
     },
@@ -179,6 +197,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "其中大部分用在了 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大多數文字都輸入到 %@。"
           }
         }
       }
@@ -209,6 +233,12 @@
             "state": "translated",
             "value": "你最常在 %@ 之间说话。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最常聽寫的時段是%@。"
+          }
         }
       }
     },
@@ -237,6 +267,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你最常用的应用是 %1$@ 和 %2$@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最常用來聽寫的 App 是 %1$@ 和 %2$@。"
           }
         }
       }
@@ -273,6 +309,26 @@
           "stringUnit": {
             "state": "translated",
             "value": " · 權重 %lld"
+          }
+        }
+      }
+    },
+    "%.0fms": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.0f 毫秒"
+          }
+        }
+      }
+    },
+    "%.1fs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f 秒"
           }
         }
       }
@@ -346,6 +402,12 @@
             "state": "translated",
             "value": "%.2f 秒"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.2f 秒"
+          }
         }
       }
     },
@@ -377,6 +439,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@\n%2$@ 秒"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@\n%2$@ 秒"
@@ -416,6 +484,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@%2$@"
           }
         }
       }
@@ -571,6 +645,12 @@
             "state": "translated",
             "value": "%1$@ 到 %2$@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@至%2$@"
+          }
         }
       }
     },
@@ -605,6 +685,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 占你所说内容的 %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」占總字數的 %2$@"
           }
         }
       }
@@ -853,6 +939,12 @@
             "state": "translated",
             "value": "少 %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "減少 %@"
+          }
         }
       }
     },
@@ -881,6 +973,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "多 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "增加 %@"
           }
         }
       }
@@ -986,6 +1084,12 @@
             "state": "translated",
             "value": "%1$@ / %2$@ 词"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已累積 %1$@／%2$@ 字"
+          }
         }
       }
     },
@@ -1020,7 +1124,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "口述時間 %@"
+            "value": "口述 %@"
           }
         }
       }
@@ -1050,6 +1154,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你有 %@ 的音频留在了你的 Mac 上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %@ 的音訊留在這部 Mac 上。"
           }
         }
       }
@@ -1085,6 +1195,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "自%2$@起，你有 %1$@ 的字数来自这里。你在这里省下的打字最多。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 %2$@ 起，有 %1$@ 的字都輸入到這個 App。在這裡，聽寫替你省下最多打字的工夫。"
           }
         }
       }
@@ -1301,6 +1417,12 @@
             "state": "translated",
             "value": "还差 %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還差 %@字"
+          }
         }
       }
     },
@@ -1370,6 +1492,12 @@
             "state": "translated",
             "value": "%1$@是你说得最多的一天，共 %2$@ 字。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 聽寫了 %2$@ 字，是全年最多的一天。"
+          }
         }
       }
     },
@@ -1398,6 +1526,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 是你最常用的模式。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常用的是「%@」模式。"
           }
         }
       }
@@ -1435,6 +1569,12 @@
             "state": "translated",
             "value": "不使用 AI 时为 %1$@，使用 AI 时为 %2$@。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未啟用 AI 時等候 %1$@，啟用後等候 %2$@。"
+          }
         }
       }
     },
@@ -1469,7 +1609,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 個字"
+            "value": "%@ 字"
           }
         }
       }
@@ -1507,6 +1647,12 @@
             "state": "translated",
             "value": "%2$@ 达到 %1$@ 字"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 累積達 %1$@ 字"
+          }
         }
       }
     },
@@ -1536,6 +1682,12 @@
             "state": "translated",
             "value": "自 %2$@ 起共 %1$@ 字"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自 %2$@ 起，累計 %1$@ 字"
+          }
         }
       }
     },
@@ -1564,6 +1716,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "距 %2$@ 字还差 %1$@ 字"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再聽寫 %1$@ 字就達到 %2$@ 字"
           }
         }
       }
@@ -1601,6 +1759,12 @@
             "state": "translated",
             "value": "共 %1$@ 字，省下 %2$@。%3$@ 年再见。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共聽寫 %1$@ 字，省下 %2$@。%3$@ 年見！"
+          }
         }
       }
     },
@@ -1634,6 +1798,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld"
           }
         }
       }
@@ -1701,6 +1871,12 @@
             "state": "translated",
             "value": "%1$@，%2$@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，%2$@"
+          }
         }
       }
     },
@@ -1736,6 +1912,12 @@
             "state": "translated",
             "value": "%1$@，占你字数的 %2$@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，占聽寫字數的 %2$@"
+          }
         }
       }
     },
@@ -1768,6 +1950,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，%2$@ 字"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@，%2$@ 字"
@@ -1837,6 +2025,12 @@
             "state": "translated",
             "value": "%1$@，%2$@。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，%2$@！"
+          }
         }
       }
     },
@@ -1875,6 +2069,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@，休息日"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，這天休息"
           }
         }
       }
@@ -1925,7 +2125,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@。您從 %@ 開始使用 Voco。"
+            "value": "%1$@。你從 %2$@ 開始使用 Voco。"
           }
         }
       }
@@ -1962,6 +2162,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@：占你字数的 %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 占聽寫字數的 %2$@"
           }
         }
       }
@@ -2066,6 +2272,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%d 秒"
+          }
+        }
+      }
+    },
+    "%dm %.0fs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d 分 %2$.0f 秒"
           }
         }
       }
@@ -2278,6 +2494,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 条已取消"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消 %lld 次"
           }
         }
       }
@@ -2579,6 +2801,12 @@
             "state": "translated",
             "value": "连续 %lld 天。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連續聽寫了 %lld 天。"
+          }
         }
       }
     },
@@ -2730,6 +2958,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還剩 %lld 天。"
           }
         }
       }
@@ -3075,6 +3309,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "转写 %1$lld 次，AI 润色 %2$lld 次"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轉錄失敗 %1$lld 次，AI 增強失敗 %2$lld 次"
           }
         }
       }
@@ -4540,6 +4780,12 @@
             "state": "translated",
             "value": "+ 另外 %lld 个"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再顯示 %lld 個"
+          }
         }
       }
     },
@@ -4569,6 +4815,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 润色额外 +%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 增強多花 %@"
           }
         }
       }
@@ -4777,6 +5029,16 @@
         }
       }
     },
+    "0m": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0 分"
+          }
+        }
+      }
+    },
     "0s": {
       "localizations": {
         "de": {
@@ -4957,6 +5219,12 @@
             "state": "translated",
             "value": "1 次听写"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 次聽寫"
+          }
         }
       }
     },
@@ -5041,6 +5309,12 @@
             "state": "translated",
             "value": "每 10 次会话中有 1 次比这更快"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 10 次中有 1 次比這個時間短"
+          }
         }
       }
     },
@@ -5070,6 +5344,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "每 10 次会话中有 1 次比这更慢"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 10 次中有 1 次比這個時間長"
           }
         }
       }
@@ -6621,6 +6901,12 @@
             "state": "translated",
             "value": "这周比上周安静一些。几次听写就能找回节奏。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這週的聽寫字數比上週少了一些。"
+          }
         }
       }
     },
@@ -6873,7 +7159,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 模型使用情況"
+            "value": "AI 模型用量"
           }
         }
       }
@@ -9392,6 +9678,12 @@
             "state": "translated",
             "value": "下午"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下午"
+          }
         }
       }
     },
@@ -9489,7 +9781,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "全部時間"
+            "value": "全部期間"
           }
         }
       }
@@ -9555,6 +9847,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的所有音频都留在了你的 Mac 上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的音訊全都留在這部 Mac 上。"
           }
         }
       }
@@ -11240,6 +11538,12 @@
             "state": "translated",
             "value": "音频文件"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音訊檔案"
+          }
         }
       }
     },
@@ -11600,6 +11904,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动学习需要处理。请打开词典设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動學習需要處理，請開啟詞庫設定。"
           }
         }
       }
@@ -13309,6 +13619,12 @@
             "state": "translated",
             "value": "已取消"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消"
+          }
         }
       }
     },
@@ -14708,6 +15024,12 @@
             "state": "translated",
             "value": "清除搜索"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除搜尋"
+          }
         }
       }
     },
@@ -14856,7 +15178,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點按以編輯儀表板名稱"
+            "value": "按一下即可修改儀表板上的名字"
           }
         }
       }
@@ -15048,6 +15370,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "云端 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端 %@"
           }
         }
       }
@@ -16199,7 +16527,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "繼續使用 Voco，即可解鎖統計資料與深入分析。"
+            "value": "繼續使用 Voco，即可查看統計資料與深入分析。"
           }
         }
       }
@@ -16241,7 +16569,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "繼續使用 Voco，即可解鎖這些統計資料。"
+            "value": "繼續使用 Voco，即可查看這些統計資料。"
           }
         }
       }
@@ -16534,6 +16862,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制 AI 请求"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製 AI 請求"
           }
         }
       }
@@ -17468,6 +17802,12 @@
             "state": "translated",
             "value": "无法打开你的年度回顾"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法開啟年度回顧"
+          }
         }
       }
     },
@@ -17497,6 +17837,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法存储你的卡片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法儲存回顧卡"
           }
         }
       }
@@ -18413,6 +18759,12 @@
             "state": "translated",
             "value": "连续第 %@ 天。别让它中断。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天是連續聽寫的第 %@ 天。"
+          }
         }
       }
     },
@@ -18442,6 +18794,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "时段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫時段"
           }
         }
       }
@@ -19482,6 +19840,12 @@
             "state": "translated",
             "value": "删除…"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除⋯"
+          }
         }
       }
     },
@@ -19615,6 +19979,12 @@
             "state": "translated",
             "value": "取消选择"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消選取"
+          }
         }
       }
     },
@@ -19722,6 +20092,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "详细信息（⌘I）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細資訊（⌘I）"
           }
         }
       }
@@ -19896,6 +20272,12 @@
             "state": "translated",
             "value": "今天听写一次，让连续记录继续下去。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天也聽寫一次，就能延續紀錄。"
+          }
         }
       }
     },
@@ -19925,6 +20307,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用模式进行听写，看看你的文字去了哪里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用模式聽寫後，這裡會顯示各模式的字數分布。"
           }
         }
       }
@@ -19995,7 +20383,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已轉錄 %1$@，相當於《%2$@》的 %3$@。"
+            "value": "已聽寫 %1$@，相當於《%2$@》字數的 %3$@。"
           }
         }
       }
@@ -20036,7 +20424,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已轉錄 %1$@，相當於《%2$@》的篇幅。"
+            "value": "已聽寫 %1$@，相當於《%2$@》的篇幅。"
           }
         }
       }
@@ -20071,7 +20459,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已轉錄 %@。"
+            "value": "已聽寫 %@。"
           }
         }
       }
@@ -20137,6 +20525,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "听写"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫次數"
           }
         }
       }
@@ -21315,6 +21709,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "将卡片拖到任意应用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將回顧卡拖到任一 App"
           }
         }
       }
@@ -22570,6 +22970,12 @@
             "state": "translated",
             "value": "重新润色"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新增強"
+          }
         }
       }
     },
@@ -22891,6 +23297,12 @@
             "state": "translated",
             "value": "润色模型"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "增強模型"
+          }
         }
       }
     },
@@ -23004,6 +23416,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "润色用时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "增強耗時"
           }
         }
       }
@@ -23131,6 +23549,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在润色…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在增強⋯"
           }
         }
       }
@@ -23437,6 +23861,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "傍晚"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晚間"
           }
         }
       }
@@ -24035,6 +24465,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "失败"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失敗"
           }
         }
       }
@@ -26346,6 +26782,12 @@
             "state": "translated",
             "value": "《哈利·波特与魔法石》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "哈利波特：神秘的魔法石"
+          }
         }
       }
     },
@@ -26562,6 +27004,12 @@
             "state": "translated",
             "value": "隐藏"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏"
+          }
         }
       }
     },
@@ -26636,6 +27084,12 @@
             "state": "translated",
             "value": "隐藏更改"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏差異"
+          }
         }
       }
     },
@@ -26664,6 +27118,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏处理过程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏處理過程"
           }
         }
       }
@@ -26705,6 +27165,12 @@
             "state": "translated",
             "value": "隐藏 AI 请求。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收合 AI 請求內容。"
+          }
         }
       }
     },
@@ -26734,6 +27200,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏其余模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收合其他模型"
           }
         }
       }
@@ -27062,6 +27534,12 @@
             "state": "translated",
             "value": "我赢回了 %@。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我省下了 %@。"
+          }
         }
       }
     },
@@ -27091,6 +27569,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "我有许可证密钥"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我有授權碼"
           }
         }
       }
@@ -27937,6 +28421,12 @@
             "state": "translated",
             "value": "《追忆似水年华》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追憶似水年華"
+          }
         }
       }
     },
@@ -27965,6 +28455,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "过去 30 天，你说了 %1$@，比前 30 天%2$@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 30 天共聽寫 %1$@，比前 30 天%2$@。"
           }
         }
       }
@@ -27995,6 +28491,12 @@
             "state": "translated",
             "value": "过去 30 天，你说了 %@，与前 30 天大致相同。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 30 天共聽寫 %@，與前 30 天差不多。"
+          }
         }
       }
     },
@@ -28023,6 +28525,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "过去 30 天，你说了 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 30 天共聽寫 %@。"
           }
         }
       }
@@ -28053,6 +28561,12 @@
             "state": "translated",
             "value": "过去 7 天，你说了 %1$@，比前一周%2$@。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 7 天共聽寫 %1$@，比前一週%2$@。"
+          }
         }
       }
     },
@@ -28082,6 +28596,12 @@
             "state": "translated",
             "value": "过去 7 天，你说了 %@，与前一周大致相同。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 7 天共聽寫 %@，與前一週差不多。"
+          }
         }
       }
     },
@@ -28110,6 +28630,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "过去 7 天，你说了 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 7 天共聽寫 %@。"
           }
         }
       }
@@ -28333,6 +28859,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "洞察"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深入分析"
           }
         }
       }
@@ -28823,6 +29355,12 @@
             "state": "translated",
             "value": "一切从一个字开始。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從第一個字開始。"
+          }
         }
       }
     },
@@ -28963,6 +29501,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续听写，即可查看你的文字都去了哪里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再累積一些聽寫紀錄，就能查看各 App 的字數分布。"
           }
         }
       }
@@ -29691,6 +30235,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "时长"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "錄音長度"
           }
         }
       }
@@ -31046,6 +31596,12 @@
             "state": "translated",
             "value": "最长的听写在 %1$@，每次约 %2$lld 字。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」平均每次約 %2$lld 字，在各模式中最多。"
+          }
         }
       }
     },
@@ -31075,6 +31631,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "回顾你在 %@ 年说过的一切"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回顧你在 %@ 年的聽寫紀錄"
           }
         }
       }
@@ -31499,6 +32061,12 @@
             "state": "translated",
             "value": "中位时长"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間中位數"
+          }
         }
       }
     },
@@ -31779,6 +32347,12 @@
             "state": "translated",
             "value": "里程碑"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "里程碑"
+          }
         }
       }
     },
@@ -31925,6 +32499,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "《白鲸》"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白鯨記"
           }
         }
       }
@@ -32678,6 +33258,12 @@
             "state": "translated",
             "value": "上午"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上午"
+          }
         }
       }
     },
@@ -32977,7 +33563,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "我與 Voco 的 %@"
+            "value": "我的 %@ 年 Voco 回顧"
           }
         }
       }
@@ -33347,6 +33933,12 @@
             "state": "translated",
             "value": "较新的录音"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "較新的錄音"
+          }
         }
       }
     },
@@ -33499,6 +34091,12 @@
             "state": "translated",
             "value": "下一个里程碑"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一個里程碑"
+          }
         }
       }
     },
@@ -33528,6 +34126,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "夜间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深夜"
           }
         }
       }
@@ -33589,6 +34193,12 @@
             "state": "translated",
             "value": "不使用 AI %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未啟用 AI %@"
+          }
         }
       }
     },
@@ -33628,6 +34238,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "不使用 AI · %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未啟用 AI · %@"
           }
         }
       }
@@ -33825,7 +34441,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無可用提示詞"
+            "value": "沒有可用的提示詞"
           }
         }
       }
@@ -34180,6 +34796,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没有听写。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒有聽寫紀錄。"
           }
         }
       }
@@ -35119,6 +35741,12 @@
             "state": "translated",
             "value": "此时间段内没有计时的听写。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這段期間沒有記錄到聽寫耗時。"
+          }
         }
       }
     },
@@ -35148,6 +35776,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没有计时的听写。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒有聽寫耗時紀錄。"
           }
         }
       }
@@ -35188,6 +35822,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "此时间段内没有已转写的音频。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這段期間沒有轉錄音訊。"
           }
         }
       }
@@ -36177,6 +36817,12 @@
             "state": "translated",
             "value": "过去 30 天没有听写内容。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 30 天沒有聽寫紀錄。"
+          }
         }
       }
     },
@@ -36206,6 +36852,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "过去 7 天没有听写内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 7 天沒有聽寫紀錄。"
           }
         }
       }
@@ -36237,6 +36889,12 @@
             "state": "translated",
             "value": "今年还没有听写内容。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今年還沒有聽寫紀錄。"
+          }
         }
       }
     },
@@ -36267,6 +36925,12 @@
             "state": "translated",
             "value": "今天还没有听写内容。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天還沒有聽寫紀錄。"
+          }
         }
       }
     },
@@ -36294,6 +36958,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天还没有听写。第一次听写会为今天定下节奏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天還沒聽寫。試著說幾句吧。"
           }
         }
       }
@@ -36388,6 +37058,12 @@
             "state": "translated",
             "value": "过去 7 天没有录音。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 7 天沒有錄音紀錄。"
+          }
         }
       }
     },
@@ -36446,6 +37122,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "此期间没有录音。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這段期間沒有錄音紀錄。"
           }
         }
       }
@@ -36588,6 +37270,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "较早的录音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "較早的錄音"
           }
         }
       }
@@ -36753,7 +37441,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voco 平均花 %@ 秒轉錄您的語音，再花 %@ 秒潤飾。"
+            "value": "Voco 平均花 %1$@ 秒轉錄，再花 %2$@ 秒潤飾。"
           }
         }
       }
@@ -36785,6 +37473,12 @@
             "state": "translated",
             "value": "设备端 %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機 %@"
+          }
         }
       }
     },
@@ -36814,6 +37508,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "在此 Mac 上"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機轉錄"
           }
         }
       }
@@ -37102,6 +37802,12 @@
             "state": "translated",
             "value": "打开详细信息"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看詳細資訊"
+          }
         }
       }
     },
@@ -37364,6 +38070,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开详细信息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看詳細資訊"
           }
         }
       }
@@ -37902,6 +38614,12 @@
             "state": "translated",
             "value": "其他"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
         }
       }
     },
@@ -38067,6 +38785,12 @@
             "state": "translated",
             "value": "第 %lld 页"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 頁"
+          }
         }
       }
     },
@@ -38103,6 +38827,12 @@
             "state": "translated",
             "value": "第 %1$lld 页 · 已写 %2$@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 頁 · 已寫完 %2$@"
+          }
         }
       }
     },
@@ -38133,6 +38863,12 @@
             "state": "translated",
             "value": "已写页数"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫頁數"
+          }
         }
       }
     },
@@ -38162,6 +38898,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "搭配使用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搭配的模型"
           }
         }
       }
@@ -38630,6 +39372,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "将最终文本粘贴到你刚才输入的位置（↵）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將最終稿貼回原本輸入文字的位置（↵）"
           }
         }
       }
@@ -39102,6 +39850,12 @@
             "state": "translated",
             "value": "选择模式并重新转写"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇模式並重新轉錄"
+          }
         }
       }
     },
@@ -39141,6 +39895,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择提示词并润色"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇提示詞並增強文字"
           }
         }
       }
@@ -39316,6 +40076,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再播放一次"
           }
         }
       }
@@ -39561,6 +40327,12 @@
             "state": "translated",
             "value": "请稍后再试。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請稍後再試。"
+          }
         }
       }
     },
@@ -39600,6 +40372,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "竖版"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直式"
           }
         }
       }
@@ -40001,6 +40779,12 @@
             "state": "translated",
             "value": "《傲慢与偏见》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傲慢與偏見"
+          }
         }
       }
     },
@@ -40259,6 +41043,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "已处理"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "處理後"
           }
         }
       }
@@ -41627,7 +42417,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始第一段轉錄，逐步累積使用成果。"
+            "value": "第一次聽寫後，這裡會顯示使用統計。"
           }
         }
       }
@@ -41658,6 +42448,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "已录音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "錄音"
           }
         }
       }
@@ -42168,6 +42964,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "可靠性"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫成功率"
           }
         }
       }
@@ -45408,6 +46210,12 @@
             "state": "translated",
             "value": "存储…"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存⋯"
+          }
         }
       }
     },
@@ -45991,6 +46799,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取"
           }
         }
       }
@@ -46813,6 +47627,12 @@
             "state": "translated",
             "value": "已发送到云端转写服务"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送至雲端服務轉錄"
+          }
         }
       }
     },
@@ -46948,6 +47768,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "会话"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用次數"
           }
         }
       }
@@ -47556,6 +48382,12 @@
             "state": "translated",
             "value": "《莎士比亚全集》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "莎士比亞全集"
+          }
         }
       }
     },
@@ -47605,6 +48437,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "分享我的一年"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享年度回顧"
           }
         }
       }
@@ -47688,6 +48526,12 @@
             "state": "translated",
             "value": "各模型的音频和令牌占比"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各模型的音訊時長與詞元用量占比"
+          }
         }
       }
     },
@@ -47717,6 +48561,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "各模型的占比。在下方选择一个模型以查看详情。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各模型的使用占比。選取下方的模型即可查看明細。"
           }
         }
       }
@@ -47757,6 +48607,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "分享…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享⋯"
           }
         }
       }
@@ -48047,6 +48903,12 @@
             "state": "translated",
             "value": "显示 %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示 %@"
+          }
         }
       }
     },
@@ -48247,6 +49109,12 @@
             "state": "translated",
             "value": "显示更改"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示差異"
+          }
         }
       }
     },
@@ -48311,6 +49179,12 @@
             "state": "translated",
             "value": "收起"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收合"
+          }
         }
       }
     },
@@ -48339,6 +49213,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示处理过程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示處理過程"
           }
         }
       }
@@ -48525,6 +49405,12 @@
             "state": "translated",
             "value": "显示 AI 请求。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示 AI 請求內容。"
+          }
         }
       }
     },
@@ -48555,6 +49441,12 @@
             "state": "translated",
             "value": "显示其余模型"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示其餘模型"
+          }
         }
       }
     },
@@ -48584,6 +49476,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "边栏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "側邊欄"
           }
         }
       }
@@ -48625,6 +49523,12 @@
             "state": "translated",
             "value": "自开始使用以来"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從第一次聽寫至今"
+          }
         }
       }
     },
@@ -48654,6 +49558,12 @@
             "state": "translated",
             "value": "自开始使用以来，你已说了 %1$@，节省了 %2$@。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從第一次聽寫至今，已累積 %1$@，省下 %2$@。"
+          }
         }
       }
     },
@@ -48680,6 +49590,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大小"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "大小"
@@ -49479,6 +50395,12 @@
             "state": "translated",
             "value": "速度是指模型每秒能转写多少秒的音频。响应时间取中位数，因此单次较慢的请求不会造成偏差。常见等待时间是从录音结束到文本生成完成的时间。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度代表模型每秒能轉錄幾秒的音訊。回覆時間採用中位數，避免單次回覆過慢影響統計。等候時間從錄音結束算到文字處理完成。"
+          }
         }
       }
     },
@@ -50145,6 +51067,12 @@
             "state": "translated",
             "value": "故事"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限時動態"
+          }
         }
       }
     },
@@ -50174,6 +51102,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "连续天数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連續聽寫"
           }
         }
       }
@@ -50886,6 +51820,12 @@
             "state": "translated",
             "value": "系统提示词"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統提示詞"
+          }
         }
       }
     },
@@ -51246,6 +52186,12 @@
             "state": "translated",
             "value": "文本会在 %@ 后出现。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等候 %@ 即可看到文字。"
+          }
         }
       }
     },
@@ -51342,6 +52288,12 @@
             "state": "translated",
             "value": "这是一本小书，而你只靠说话就写完了。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光靠口述，你就寫出了一本薄薄的書。"
+          }
         }
       }
     },
@@ -51371,6 +52323,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "这是一本很厚的书，而你只靠说话就写完了。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光靠口述，你就寫出了一本厚厚的書。"
           }
         }
       }
@@ -51402,6 +52360,12 @@
             "state": "translated",
             "value": "这是整整一本书，而你只靠说话就写完了。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光靠口述，你就寫出了一整本書。"
+          }
         }
       }
     },
@@ -51430,6 +52394,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "足够写成 %@ 本书，而这一切你只靠说话就完成了。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光靠口述，你就寫出了相當於 %@ 本書的篇幅。"
           }
         }
       }
@@ -51780,6 +52750,12 @@
             "state": "translated",
             "value": "《霍比特人》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "哈比人"
+          }
         }
       }
     },
@@ -51809,6 +52785,12 @@
             "state": "translated",
             "value": "《小王子》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小王子"
+          }
         }
       }
     },
@@ -51837,6 +52819,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "《魔戒》"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "魔戒"
           }
         }
       }
@@ -52191,6 +53179,12 @@
             "state": "translated",
             "value": "你听写时使用的应用会显示在这里。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這裡會列出你用聽寫輸入文字的 App。"
+          }
         }
       }
     },
@@ -52322,6 +53316,12 @@
             "state": "translated",
             "value": "此录音的音频未保留。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保留這段錄音。"
+          }
         }
       }
     },
@@ -52415,6 +53415,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "音频未保留，因此无法重新转写。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保留錄音，無法重新轉錄。"
           }
         }
       }
@@ -53288,7 +54294,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這些詞元用量只是粗略估算，並非精確的詞元數量，也不是供應商回報的計費用量。"
+            "value": "詞元用量為估計值，實際用量與計費請以服務供應商的紀錄為準。"
           }
         }
       }
@@ -53789,6 +54795,12 @@
             "state": "translated",
             "value": "这就是你的一整年。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這是你一整年的聽寫紀錄。"
+          }
         }
       }
     },
@@ -54250,6 +55262,12 @@
             "state": "translated",
             "value": "今年你已说了 %1$@，节省了 %2$@。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今年已聽寫 %1$@，省下 %2$@。"
+          }
         }
       }
     },
@@ -54279,6 +55297,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "节省的时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "省下的時間"
           }
         }
       }
@@ -54501,6 +55525,12 @@
             "state": "translated",
             "value": "今天是你过去 30 天里听写最多的一天。继续保持。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天的聽寫字數創下近 30 天新高。"
+          }
         }
       }
     },
@@ -54529,6 +55559,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天你在 %2$@ 中说了 %1$@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天共 %2$@，累計 %1$@。"
           }
         }
       }
@@ -54763,6 +55799,12 @@
             "state": "translated",
             "value": "令牌"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詞元"
+          }
         }
       }
     },
@@ -54934,6 +55976,12 @@
             "state": "translated",
             "value": "重新转写"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新轉錄"
+          }
         }
       }
     },
@@ -54974,6 +56022,12 @@
             "state": "translated",
             "value": "已转写"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轉錄結果"
+          }
         }
       }
     },
@@ -55003,6 +56057,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "由在此 Mac 上运行的模型转写"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由這部 Mac 上的模型轉錄"
           }
         }
       }
@@ -55166,6 +56226,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在转写…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在轉錄⋯"
           }
         }
       }
@@ -55586,6 +56652,12 @@
             "state": "translated",
             "value": "转写模型"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轉錄模型"
+          }
         }
       }
     },
@@ -55643,6 +56715,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "转写用时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轉錄耗時"
           }
         }
       }
@@ -55800,6 +56878,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "试用已结束。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試用期已結束。"
           }
         }
       }
@@ -56070,6 +57154,12 @@
             "state": "translated",
             "value": "重试"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試一次"
+          }
         }
       }
     },
@@ -56196,6 +57286,12 @@
             "state": "translated",
             "value": "关闭声音"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉聲音"
+          }
         }
       }
     },
@@ -56223,6 +57319,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开声音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟聲音"
           }
         }
       }
@@ -56498,6 +57600,12 @@
             "state": "translated",
             "value": "典型一天 %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日中位數 %@ 字"
+          }
         }
       }
     },
@@ -56527,6 +57635,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "常见响应时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回覆時間中位數"
           }
         }
       }
@@ -56558,6 +57672,12 @@
             "state": "translated",
             "value": "常见等待时间"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等候時間中位數"
+          }
         }
       }
     },
@@ -56586,6 +57706,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "不使用 AI 时的常见等待时间：%@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未啟用 AI 時，等候時間中位數為 %@。"
           }
         }
       }
@@ -56622,6 +57748,12 @@
             "state": "translated",
             "value": "以每分钟 %2$lld 字的速度打出 %1$@ 字所需的时间，减去说话所用的时间"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以每分鐘 %2$lld 字估算打完 %1$@字的時間，再扣除口述時間。"
+          }
         }
       }
     },
@@ -56655,6 +57787,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "如果全部打字，大约需要 %1$lld 小时。你只说了 %2$lld 小时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這些內容用打字大約要花 %1$lld 小時，你用口述只花了 %2$lld 小時。"
           }
         }
       }
@@ -56978,6 +58116,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一个目标"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一個目標"
           }
         }
       }
@@ -57702,6 +58846,12 @@
             "state": "translated",
             "value": "最常用于"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最常使用的模式"
+          }
         }
       }
     },
@@ -57741,6 +58891,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "用户消息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用者訊息"
           }
         }
       }
@@ -58279,6 +59435,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "查看全部"
@@ -59919,7 +61081,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voco 至少需要一個模式才能錄音。建立模式後即可開始口述。"
+            "value": "請先建立至少一個模式，才能開始聽寫。"
           }
         }
       }
@@ -60267,7 +61429,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voco 直接在這部 Mac 上轉成文字，沒有將語音傳到其他地方。"
+            "value": "Voco 直接在這部 Mac 上轉錄，音訊沒有傳到其他地方。"
           }
         }
       }
@@ -60701,6 +61863,12 @@
             "state": "translated",
             "value": "《战争与和平》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戰爭與和平"
+          }
         }
       }
     },
@@ -60778,6 +61946,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "欢迎回来。一次听写就能重新找回节奏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歡迎回來，這 7 天還沒聽寫。"
           }
         }
       }
@@ -60879,6 +62053,12 @@
             "state": "translated",
             "value": "你说的内容"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "口述原文"
+          }
         }
       }
     },
@@ -60939,6 +62119,12 @@
             "state": "translated",
             "value": "你听写的时段会显示在这里。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這裡會顯示你常在哪些時段聽寫。"
+          }
         }
       }
     },
@@ -60968,6 +62154,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的文字去了哪里"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各 App 聽寫字數"
           }
         }
       }
@@ -61063,6 +62255,12 @@
             "state": "translated",
             "value": "为什么需要此权限？"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為什麼需要這項權限？"
+          }
         }
       }
     },
@@ -61137,6 +62335,12 @@
             "state": "translated",
             "value": "使用 AI %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 AI %@"
+          }
         }
       }
     },
@@ -61167,6 +62371,12 @@
             "state": "translated",
             "value": "使用 AI · %@"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 AI · %@"
+          }
         }
       }
     },
@@ -61195,6 +62405,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用 AI：%@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 AI 時為 %@。"
           }
         }
       }
@@ -61601,6 +62817,12 @@
             "state": "translated",
             "value": "年度回顾"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "年度回顧"
+          }
         }
       }
     },
@@ -61667,6 +62889,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昨天"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "昨天"
@@ -61800,6 +63028,12 @@
             "state": "translated",
             "value": "你在 %@ 中说得最多。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在 %@ 裡聽寫的字數最多。"
+          }
         }
       }
     },
@@ -61829,6 +63063,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "此时间段内你没有润色任何听写。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這段期間沒有使用 AI 增強。"
           }
         }
       }
@@ -61860,6 +63100,12 @@
             "state": "translated",
             "value": "你润色了 %@ 的听写。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這段期間有 %@ 的聽寫使用了 AI 增強。"
+          }
         }
       }
     },
@@ -61889,6 +63135,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "此时间段内你润色了所有听写。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這段期間每次聽寫都使用了 AI 增強。"
           }
         }
       }
@@ -61961,6 +63213,12 @@
             "state": "translated",
             "value": "你赢回了 %lld 小时。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你省下了 %lld 小時。"
+          }
         }
       }
     },
@@ -61991,6 +63249,12 @@
             "state": "translated",
             "value": "你赢回了整整 %lld 天。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你省下了整整 %lld 天。"
+          }
         }
       }
     },
@@ -62020,6 +63284,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "今年你有很多话要说。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今年你說了不少話。"
           }
         }
       }
@@ -62128,6 +63398,12 @@
             "state": "translated",
             "value": "你用了它 %1$@ 次。其次是 %2$@，共 %3$@ 次。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你用了這個模式 %1$@ 次，其次是「%2$@」，用了 %3$@ 次。"
+          }
         }
       }
     },
@@ -62158,6 +63434,12 @@
             "state": "translated",
             "value": "你真的很喜欢“%@”这个词。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你很常說「%@」。"
+          }
         }
       }
     },
@@ -62187,6 +63469,12 @@
             "state": "translated",
             "value": "每一个字都是你说出来的。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每一個字都出自你的口述。"
+          }
         }
       }
     },
@@ -62215,6 +63503,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你说了 %@ 次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你一共說了 %@ 次。"
           }
         }
       }
@@ -62251,6 +63545,12 @@
             "state": "translated",
             "value": "你在%1$@左右说得最多，有 %2$@ 的字数来自下午。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在 %1$@ 左右聽寫，下午的字數占全年 %2$@。"
+          }
         }
       }
     },
@@ -62285,6 +63585,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在%1$@左右说得最多，有 %2$@ 的字数来自晚上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在 %1$@ 左右聽寫，晚間的字數占全年 %2$@。"
           }
         }
       }
@@ -62322,6 +63628,12 @@
             "state": "translated",
             "value": "你在%1$@左右说得最多，有 %2$@ 的字数来自上午。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在 %1$@ 左右聽寫，上午的字數占全年 %2$@。"
+          }
         }
       }
     },
@@ -62356,6 +63668,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在%1$@左右说得最多，有 %2$@ 的字数来自深夜。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在 %1$@ 左右聽寫，深夜的字數占全年 %2$@。"
           }
         }
       }
@@ -62396,7 +63714,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "從 %@ 到 %@，您每天都使用 Voco。這是您連續使用最久的一段時間。"
+            "value": "從 %1$@ 到 %2$@，你每天都使用 Voco。這是你連續使用最久的一段時間。"
           }
         }
       }
@@ -62427,6 +63745,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你写了 %@ 页。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你寫了 %@ 頁。"
           }
         }
       }
@@ -62547,7 +63871,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "您在 Voco 的 %@"
+            "value": "你的 %@ 年 Voco 回顧"
           }
         }
       }
@@ -62577,6 +63901,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的 %@ 年从一个字开始。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 %@ 年從第一個字開始。"
           }
         }
       }
@@ -62693,6 +64023,12 @@
             "state": "translated",
             "value": "你说得最多的一天"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫字數最多的一天"
+          }
         }
       }
     },
@@ -62800,6 +64136,12 @@
             "state": "translated",
             "value": "你的听写历史会汇集在这里"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這裡會顯示你的聽寫紀錄"
+          }
         }
       }
     },
@@ -62865,6 +64207,12 @@
             "state": "translated",
             "value": "你的第一次听写将开启这段旅程。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次聽寫後，就會開始累計天數。"
+          }
         }
       }
     },
@@ -62894,6 +64242,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的第一次听写将显示在这里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次聽寫後，這裡就會顯示紀錄。"
           }
         }
       }
@@ -62929,7 +64283,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成一次轉錄後，就會顯示第一個里程碑。"
+            "value": "完成第一次聽寫後，就會顯示第一個里程碑。"
           }
         }
       }
@@ -63234,7 +64588,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的字數和比較基準會顯示在這裡。"
+            "value": "這裡會顯示聽寫總字數，以及相當於哪本書的篇幅。"
           }
         }
       }
@@ -63266,6 +64620,12 @@
             "state": "translated",
             "value": "你的文字 %@ 秒就准备好了。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從錄音結束到文字完成，平均只要 %@ 秒。"
+          }
         }
       }
     },
@@ -63294,6 +64654,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你是早晨健谈者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在上午聽寫。"
           }
         }
       }
@@ -63324,6 +64690,12 @@
             "state": "translated",
             "value": "你是深夜健谈者。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在深夜聽寫。"
+          }
         }
       }
     },
@@ -63351,6 +64723,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你今天已经超过典型一天了。干得好。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天的聽寫字數已經超過平常一天的字數。"
           }
         }
       }
@@ -63381,6 +64759,12 @@
             "state": "translated",
             "value": "你是下午健谈者。"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在下午聽寫。"
+          }
         }
       }
     },
@@ -63409,6 +64793,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你是晚间健谈者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最常在晚間聽寫。"
           }
         }
       }
@@ -63444,7 +64834,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你本週正逐漸累積成果，繼續保持。"
+            "value": "這週已經開始累積聽寫紀錄了。"
           }
         }
       }
@@ -63473,6 +64863,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "你比上周听写得更多。继续保持进展。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這週的聽寫字數已經超過上週。"
           }
         }
       }
@@ -63508,7 +64904,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你本週進展順利，繼續保持。"
+            "value": "這週聽寫了不少內容，繼續保持！"
           }
         }
       }
@@ -63648,6 +65044,12 @@
             "state": "translated",
             "value": "%lld 天"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 天"
+          }
         }
       }
     },
@@ -63701,6 +65103,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 条录音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 段錄音"
           }
         }
       }
@@ -63756,6 +65164,12 @@
             "state": "translated",
             "value": "%lld 个词"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 字"
+          }
         }
       }
     },
@@ -63785,6 +65199,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "平均录音时长"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平均錄音長度"
           }
         }
       }
@@ -64063,6 +65483,12 @@
             "state": "translated",
             "value": "天"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "天"
+          }
         }
       }
     },
@@ -64089,6 +65515,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "天"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "天"
@@ -64291,6 +65723,12 @@
             "state": "translated",
             "value": "已润色"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次已增強"
+          }
         }
       }
     },
@@ -64385,6 +65823,12 @@
             "state": "translated",
             "value": "估算令牌"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預估詞元數"
+          }
         }
       }
     },
@@ -64415,6 +65859,12 @@
             "state": "translated",
             "value": "失败"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次失敗"
+          }
         }
       }
     },
@@ -64444,6 +65894,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "快"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "較快"
           }
         }
       }
@@ -64560,6 +66016,12 @@
             "state": "translated",
             "value": "%@后"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相隔 %@"
+          }
         }
       }
     },
@@ -64658,6 +66120,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "最长连续记录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最長連續聽寫天數"
           }
         }
       }
@@ -64767,6 +66235,12 @@
             "state": "translated",
             "value": "中位数"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中位數"
+          }
         }
       }
     },
@@ -64865,6 +66339,12 @@
             "state": "translated",
             "value": "我最活跃的时段"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最常聽寫的時段"
+          }
         }
       }
     },
@@ -64929,6 +66409,12 @@
             "state": "translated",
             "value": "从未离开你的设备"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全程在這部 Mac 上處理"
+          }
         }
       }
     },
@@ -64968,6 +66454,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "的音频"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "的音訊"
           }
         }
       }
@@ -65009,6 +66501,12 @@
             "state": "translated",
             "value": "的会话"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫次數占比"
+          }
         }
       }
     },
@@ -65039,6 +66537,12 @@
             "state": "translated",
             "value": "的令牌"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詞元用量占比"
+          }
         }
       }
     },
@@ -65064,6 +66568,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 天"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "第 %lld 天"
@@ -65132,6 +66642,12 @@
             "state": "translated",
             "value": "页"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "頁"
+          }
         }
       }
     },
@@ -65162,6 +66678,12 @@
             "state": "translated",
             "value": "页"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "頁"
+          }
         }
       }
     },
@@ -65190,6 +66712,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "写成的页数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫頁數"
           }
         }
       }
@@ -65220,6 +66748,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "原样"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次未增強"
           }
         }
       }
@@ -65279,6 +66813,12 @@
             "state": "translated",
             "value": "同一天"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不到一天"
+          }
         }
       }
     },
@@ -65305,6 +66845,12 @@
           }
         },
         "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秒"
+          }
+        },
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "秒"
@@ -65363,7 +66909,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作階段"
+            "value": "使用次數"
           }
         }
       }
@@ -65395,6 +66941,12 @@
             "state": "translated",
             "value": "慢"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "較慢"
+          }
         }
       }
     },
@@ -65423,6 +66975,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "《大英百科全书》"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大英百科全書"
           }
         }
       }
@@ -65453,6 +67011,12 @@
             "state": "translated",
             "value": "《冰与火之歌》系列"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冰與火之歌"
+          }
         }
       }
     },
@@ -65482,6 +67046,12 @@
             "state": "translated",
             "value": "《牛津英语词典》"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "牛津英語詞典"
+          }
         }
       }
     },
@@ -65510,6 +67080,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "整套《哈利·波特》系列"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "哈利波特全系列"
           }
         }
       }
@@ -65576,6 +67152,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "每次会话令牌数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次平均詞元數"
           }
         }
       }
@@ -65835,7 +67417,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "個字"
+            "value": "字"
           }
         }
       }
@@ -65871,7 +67453,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "個字"
+            "value": "字"
           }
         }
       }
@@ -65922,6 +67504,12 @@
             "state": "translated",
             "value": "说得最多那天的字数"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "單日最高字數"
+          }
         }
       }
     },
@@ -65961,6 +67549,12 @@
             "state": "translated",
             "value": "说出的字数"
           }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聽寫字數"
+          }
         }
       }
     },
@@ -65990,6 +67584,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "字，今年由你说出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今年的聽寫字數"
           }
         }
       }
@@ -66170,6 +67770,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "· 约 %@ 个令牌"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· 約 %@ 個詞元"
           }
         }
       }

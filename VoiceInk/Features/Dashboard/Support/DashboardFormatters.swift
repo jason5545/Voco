@@ -35,7 +35,7 @@ enum Formatters {
         let hours = totalMinutes / 60
 
         if hours >= 1000 {
-            return "\(formattedCompactNumber(hours)) h"
+            return String(localized: "\(formattedCompactNumber(hours)) h")
         }
 
         // "2h 7m" in English, "2時間7分" in Japanese.
@@ -43,7 +43,7 @@ enum Formatters {
         formatter.unitsStyle = .abbreviated
         formatter.allowedUnits = [.hour, .minute]
         formatter.maximumUnitCount = 2
-        return formatter.string(from: TimeInterval(totalMinutes * 60)) ?? "\(totalMinutes)m"
+        return formatter.string(from: TimeInterval(totalMinutes * 60)) ?? String(localized: "\(totalMinutes)m")
     }
 
     static func formattedSavedTime(_ interval: TimeInterval) -> String {
@@ -76,18 +76,19 @@ enum Formatters {
         let roundedTenths = Int((interval * 10).rounded())
 
         if roundedTenths < 600 {
-            return String(format: "%.1f sec", Double(roundedTenths) / 10)
+            let seconds = String(format: "%.1f", locale: .current, Double(roundedTenths) / 10)
+            return String(localized: "\(seconds) sec")
         }
 
         if roundedTenths < 36_000 {
             let minutes = roundedTenths / 600
-            let seconds = Double(roundedTenths % 600) / 10
-            return "\(minutes)m \(String(format: "%.1f", seconds))s"
+            let seconds = String(format: "%.1f", locale: .current, Double(roundedTenths % 600) / 10)
+            return String(localized: "\(minutes)m \(seconds)s")
         }
 
         let totalMinutes = roundedTenths / 600
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
-        return "\(hours)h \(minutes)m"
+        return String(localized: "\(hours)h \(minutes)m")
     }
 }

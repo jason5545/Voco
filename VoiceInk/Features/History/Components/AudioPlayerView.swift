@@ -4,14 +4,14 @@ import SwiftUI
 extension TimeInterval {
     func formatTiming() -> String {
         if self < 1 {
-            return String(format: "%.0fms", self * 1000)
+            return String(format: String(localized: "%.0fms"), locale: .current, self * 1000)
         }
         if self < 60 {
-            return String(format: "%.1fs", self)
+            return String(format: String(localized: "%.1fs"), locale: .current, self)
         }
         let minutes = Int(self) / 60
         let seconds = self.truncatingRemainder(dividingBy: 60)
-        return String(format: "%dm %.0fs", minutes, seconds)
+        return String(format: String(localized: "%dm %.0fs"), locale: .current, minutes, seconds)
     }
 }
 

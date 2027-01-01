@@ -5,6 +5,27 @@ import Testing
 
 @MainActor
 struct UpstreamIntegrationTests {
+    @Test func dashboardCountsVocoModelsAsLocalAudio() throws {
+        let models = TranscriptionModelRegistry.models
+        let localModels = models.filter { VocoModelCatalog.usesVocoCard($0) }
+        #expect(localModels.contains { $0.provider == .qwen3CoreML })
+        #expect(localModels.contains { $0.provider == .whisperMLX })
+        for model in localModels {
+            #expect(ModelLocality.isOnDevice(transcriptionModelName: model.name))
+            #expect(ModelLocality.isOnDevice(transcriptionModelName: model.displayName))
+        }
+        // Whisper Core ML 只列在 iOS 目錄，歷史紀錄仍可依名稱辨識。
+        #expect(ModelLocality.isOnDevice(transcriptionModelName: "Whisper Small (CoreML)"))
+        let cloud = try #require(models.first { $0.provider == .groq })
+        let share = try #require(InsightsLocalShare(usage: ModelUsageSummary(transcriptionModels: [
+            TranscriptionModelUsage(name: "Qwen3-ASR 1.7B", sessionCount: 1, totalAudioDuration: 90),
+            TranscriptionModelUsage(name: cloud.displayName, sessionCount: 1, totalAudioDuration: 10),
+        ])))
+        #expect(share.localAudio == 90)
+        #expect(share.cloudAudio == 10)
+        #expect(share.isWorthShowing)
+    }
+
     @Test func preparedRulesRespectCandidateStateAndNeverCascade() throws {
         let container = try ModelContainer(
             for: WordReplacement.self,

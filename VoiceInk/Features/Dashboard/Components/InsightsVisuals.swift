@@ -22,7 +22,7 @@ enum InsightsFormat {
 
     static func audio(_ interval: TimeInterval) -> String {
         if interval < 3600 {
-            return Formatters.formattedDuration(interval, style: .abbreviated, fallback: "0m")
+            return Formatters.formattedDuration(interval, style: .abbreviated, fallback: String(localized: "0m"))
         }
         return Formatters.formattedCompactHoursAndMinutes(interval)
     }

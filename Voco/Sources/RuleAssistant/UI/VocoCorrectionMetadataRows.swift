@@ -22,7 +22,7 @@ struct VocoCorrectionMetadataRows: View {
         if let marking = transcription.correctionMarkingLabel {
             metadataRow(
                 icon: "checkmark.seal",
-                label: "Correction",
+                label: String(localized: "Correction"),
                 value: marking.text
             )
 
@@ -31,7 +31,7 @@ struct VocoCorrectionMetadataRows: View {
                 let latestId = events.compactMap(\.eventId).last.map { String($0.prefix(12)) } ?? "-"
                 metadataRow(
                     icon: "list.bullet.rectangle",
-                    label: "Correction events",
+                    label: String(localized: "Correction events"),
                     value: "\(events.count) · \(latestId)"
                 )
             }

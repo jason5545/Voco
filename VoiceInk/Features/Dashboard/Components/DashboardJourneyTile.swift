@@ -45,9 +45,7 @@ struct DashboardJourneyTile: View {
     }
 
     static func milestoneText(_ words: Int) -> String {
-        guard words >= 1_000_000_000 else { return Formatters.formattedCompactNumber(words) }
-        let billions = (Double(words) / 100_000_000).rounded() / 10
-        return billions.formatted(.number.precision(.fractionLength(0...1))) + "B"
+        Formatters.formattedCompactNumber(words)
     }
 
     static func dateText(_ date: Date) -> String {

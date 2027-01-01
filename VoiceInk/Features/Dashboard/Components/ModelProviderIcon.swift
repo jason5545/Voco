@@ -122,7 +122,7 @@ private struct ModelProviderIdentity {
             return brand("Whisper", fallbackSystemImage: "captions.bubble.fill")
         case .fluidAudio:
             return brand("Parakeet", fallbackSystemImage: "waveform")
-        case .transcribeCpp:
+        case .transcribeCpp, .qwen3, .qwen3CoreML, .whisperMLX, .whisperCoreML:
             return brand(
                 "On-Device",
                 displayName: String(localized: "On-Device", comment: "Tooltip naming the provider of a model that runs locally on this Mac."),
@@ -216,12 +216,10 @@ private struct ModelProviderIdentity {
 
 /// Whether a transcription model runs on this Mac, using the same lookup as `ModelProviderIcon`.
 enum ModelLocality {
-    private static let onDeviceProviders: Set<ModelProvider> = [.whisper, .fluidAudio, .transcribeCpp, .nativeApple]
-
     static func isOnDevice(transcriptionModelName modelName: String) -> Bool {
         switch TranscriptionModelMatch(modelName: modelName) {
         case .registered(let model):
-            return model is TranscribeCppModel || onDeviceProviders.contains(model.provider)
+            return model is TranscribeCppModel || VocoModelCatalog.isLocal(model)
         case .parakeet, .cohere, .apple, .whisper:
             return true
         case .unknown:
