@@ -383,6 +383,10 @@ class TranscriptionPipeline {
         )
 
         saveTranscriptionAndPostCompletion(targetApp: targetApp)
+        if shouldCommitEvidence, !isEphemeral, !shouldCancel(), !Task.isCancelled,
+           resolvedOutput.outputMode == .paste, !assistant.isFollowUp {
+            vocoProcessor.reviewDelivered(transcription, audioURL: audioURL)
+        }
         }
     }
 

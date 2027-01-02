@@ -79,6 +79,7 @@ struct HistoryTranscriptDetail: View {
                 VStack(alignment: .leading, spacing: 0) {
                     TranscriptionAssistiveBadgeRow(transcription: transcription)
                     recordedStep
+                    PronunciationReviewCard(transcription: transcription)
                     transcribedStep
                     if hasProcessing && !showsProcessedStep {
                         JournalCollapsedStep(

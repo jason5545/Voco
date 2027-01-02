@@ -2935,6 +2935,16 @@
         }
       }
     },
+    "After you dictate with Qwen3, a local listener checks saved recordings. Suggestions appear in History until you quit. Nothing is replaced automatically.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Qwen3 口述後，本機會複聽已儲存的錄音。建議會留在歷史紀錄，直到結束 Voco，不會自動改字。"
+          }
+        }
+      }
+    },
     "Afternoon": {
       "localizations": {
         "zh-Hant": {
@@ -6411,6 +6421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法貼上。請在「%@」中允許 Voco。"
+          }
+        }
+      }
+    },
+    "Couldn’t copy the suggestion.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法複製建議稿。"
           }
         }
       }
@@ -9951,6 +9971,16 @@
         }
       }
     },
+    "I dictated it again": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重說"
+          }
+        }
+      }
+    },
     "I got %@ back.": {
       "localizations": {
         "zh-Hant": {
@@ -11183,6 +11213,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "本機儲存空間"
+          }
+        }
+      }
+    },
+    "Local listener unavailable. Dictation will continue as usual.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機複聽暫時無法使用，仍可照常口述。"
           }
         }
       }
@@ -14023,6 +14063,16 @@
         }
       }
     },
+    "Pasted text": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已貼出"
+          }
+        }
+      }
+    },
     "Pasting": {
       "localizations": {
         "zh-Hant": {
@@ -14179,6 +14229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "個人風格守門"
+          }
+        }
+      }
+    },
+    "Personal pronunciation review": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人發音複聽"
           }
         }
       }
@@ -16391,6 +16451,16 @@
         }
       }
     },
+    "Review pronunciation": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複聽建議"
+          }
+        }
+      }
+    },
     "Review required": {
       "localizations": {
         "zh-Hant": {
@@ -18177,6 +18247,16 @@
         }
       }
     },
+    "Skip suggestion": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略過建議"
+          }
+        }
+      }
+    },
     "Skip the remaining onboarding steps": {
       "localizations": {
         "zh-Hant": {
@@ -18699,6 +18779,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "建議"
+          }
+        }
+      }
+    },
+    "Suggested text": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議稿"
+          }
+        }
+      }
+    },
+    "Suggestion copied": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已複製建議稿"
           }
         }
       }
@@ -21465,6 +21565,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "立即開始使用 Voco。"
+          }
+        }
+      }
+    },
+    "Use and copy": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "採用並複製"
           }
         }
       }

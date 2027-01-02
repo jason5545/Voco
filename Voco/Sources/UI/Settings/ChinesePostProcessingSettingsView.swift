@@ -13,6 +13,7 @@ struct ChinesePostProcessingSettingsView: View {
 
     var body: some View {
         Section {
+            PronunciationReviewSettings()
             // Main toggle
             ExpandableSettingsRow(
                 isExpanded: $isMainExpanded,

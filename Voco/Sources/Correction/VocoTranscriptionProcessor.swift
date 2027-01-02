@@ -46,6 +46,7 @@ final class VocoTranscriptionProcessor {
     private static let asciiPunctuationMarks: Set<Character> = [",", ".", "?", "!", ";", ":"]
 
     private var shadowRawASRText: String?
+    private var reviewStages: (source: String, processed: String, cleaned: String)?
     private var shadowPostProcessingTrace = ChinesePostProcessingTrace()
     private var shadowConfidenceAssessment: VocoConfidenceAssessment?
 
@@ -80,6 +81,7 @@ final class VocoTranscriptionProcessor {
     ) async -> AfterASRResult {
         var text = rawText
         shadowRawASRText = rawText
+        reviewStages = nil
         conditionalPlan = nil
 
         if model.provider == .qwen3 {
@@ -151,6 +153,7 @@ final class VocoTranscriptionProcessor {
             postProcessingNeedsLLM = false
         }
 
+        let resultBeforeCleanup = text
         let cleanedText = TranscriptionOutputFilter.applyCleanupPreferences(
             text,
             punctuationMode: formattingConfiguration.punctuationCleanupMode,
@@ -217,11 +220,27 @@ final class VocoTranscriptionProcessor {
             return .stop
         }
 
+        if model.provider == .qwen3, shouldRunChinesePostProcessing, !isEphemeral, editModeSelection == nil {
+            reviewStages = (rawText, resultBeforeCleanup, cleanedText)
+        }
         return AfterASRResult(
             text: text,
             shouldContinue: true,
             skipEnhancement: postProcessor.isEnabled && !postProcessingNeedsLLM
         )
+    }
+
+    /// Called only after normal paste and a successful save. No return path to delivery.
+    func reviewDelivered(_ row: Transcription, audioURL: URL) {
+        guard !isEphemeral, let stages = reviewStages, let first = shadowRawASRText,
+              let converted = shadowPostProcessingTrace.afterOpenCC,
+              let text = row.finalPastedText, row.pasteCommandPosted == true else { return }
+        PronunciationReviews.shared.submit(.init(
+            row: row.id, audio: audioURL.lastPathComponent, first: first, source: stages.source,
+            converted: converted, pinyin: shadowPostProcessingTrace.afterPinyinCorrector,
+            processed: stages.processed, cleaned: stages.cleaned, normalized: row.normalizedTranscript,
+            selected: row.selectedCandidate, displayed: row.text, enhanced: row.enhancedText, text: text
+        ), for: row)
     }
 
     func postEnhancement(

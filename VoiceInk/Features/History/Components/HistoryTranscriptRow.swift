@@ -137,6 +137,7 @@ struct HistoryTranscriptRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 TranscriptionAssistiveBadgeRow(transcription: transcription)
+                PronunciationReviewBadge(transcription: transcription)
                 Text(lines.title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(failed ? state.tint : AppTheme.Text.primary)
