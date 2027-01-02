@@ -51,6 +51,25 @@ class WordTests(unittest.TestCase):
         del self.index.contexts["R:司機到"]
         self.assertIsNone(self.index.match(text, [h] * 3, 6, "z"))
 
+    def test_phrase_protected_word_zero_opposition_and_phone_dropout(self):
+        # 詞頻表內但個人歷史 0 次使用、且雙側佐證皆 >= 4 日時可放行；允許單路缺聲調或單音節只出聲母
+        self.index.vocabulary.add("絲期")
+        self.index.contexts["R:司機到"] = "\t".join(f"{i},g{i},p{i}" for i in range(1, 5))
+        full = head("那位司機到了", [1, 4, 9, 16, 20, 23], "ㄙˉㄐㄧˉ", [8, 10, 15, 16, 17])
+        toneless_ji = head("那位司機到了", [1, 4, 9, 16, 20, 23], "ㄙˉㄐㄧ", [8, 10, 15, 17])
+        initial_only = head("那位司機到了", [1, 4, 9, 16, 20, 23], "ㄙˉㄐㄉ", [8, 10, 16, 18])
+        text = "那位絲期到了"
+        res = self.index.match(text, [full, toneless_ji, initial_only], 6, "z")
+        self.assertIsNotNone(res)
+        self.assertEqual(res[0]["after"], "司機")
+        # 若個人歷史有原詞用法 (O:絲期 >= 1)，詞頻表保護詞必須繼續擋下
+        self.index.contexts["O:絲期"] = "1,g9,p9"
+        self.assertIsNone(self.index.match(text, [full, toneless_ji, initial_only], 6, "z"))
+        del self.index.contexts["O:絲期"]
+        # 若雙側佐證未滿 4 日，詞頻表保護詞仍擋下
+        self.index.contexts["R:司機到"] = "\t".join(f"{i},g{i},p{i}" for i in range(1, 4))
+        self.assertIsNone(self.index.match(text, [full, toneless_ji, initial_only], 6, "z"))
+
     def test_numbers(self):
         h = head("測試二木的版本", [2, 5, 9, 14, 19, 22, 26], "ㄦˋㄇㄨˋ", [8, 10, 12, 14, 16])
         self.assertEqual(self.index.match("測試二目的版本", [h] * 3, 6, "z")[0]["after"], "二木")

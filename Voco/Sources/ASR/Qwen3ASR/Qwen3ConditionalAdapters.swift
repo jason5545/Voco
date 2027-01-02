@@ -7,6 +7,22 @@ struct Qwen3ConditionalAdapters: Decodable, Sendable {
     let branches: [Branch]
     let display: [String: String]
 
+    // 舊清單沒有此欄。跨句重聽只在原有分支都沒命中時使用。
+    var termGroups: [TermGroup]? = nil
+
+    struct TermGroup: Decodable, Sendable {
+        let id, sha256, source, target: String
+        let cues, exclusions: [String]
+
+        var isValid: Bool {
+            id.range(of: #"^[A-Za-z0-9_-]{1,64}$"#, options: .regularExpression) != nil &&
+                sha256.count == 64 && sha256.allSatisfy(\.isHexDigit) &&
+                source.count >= 2 && target.count == source.count && target != source &&
+                source.dropLast() == target.dropLast() &&
+                !cues.isEmpty && (cues + exclusions).allSatisfy { !$0.isEmpty }
+        }
+    }
+
     struct Edit: Decodable, Hashable, Sendable {
         let source: String
         let target: String
@@ -83,7 +99,31 @@ struct Qwen3ConditionalAdapters: Decodable, Sendable {
 
     func branch(for text: String) -> Branch? {
         guard let input = Surface(text), !input.isCommand else { return nil }
-        return branches.first { $0.matches(input.key) }
+        return branches.first { $0.matches(input.key) } ?? grouped(input)
+    }
+
+    private func grouped(_ input: Surface) -> Branch? {
+        guard let groups = termGroups, !groups.isEmpty else { return nil }
+        let text = String(input.key)
+        // 同句只允許一處詞尾差異。不要把跨標點、重複或混用的詞送進重聽。
+        let hits = groups.filter { text.contains($0.source) }
+        guard hits.count == 1, let g = hits.first, g.isValid,
+              let from = g.source.last, let to = g.target.last, from.isLetter, to.isLetter,
+              !branches.contains(where: { $0.id == g.id }),
+              groups.filter({ $0.id == g.id }).count == 1,
+              text.count >= g.source.count + 4, !text.contains(g.target),
+              g.cues.contains(where: { text.contains($0) }),
+              !g.exclusions.contains(where: { text.contains($0) }) else { return nil }
+        let positions = input.key.indices.filter { input.key[$0...].starts(with: g.source) }
+        guard positions.count == 1, let start = positions.first else { return nil }
+        let index = start + g.source.count - 1
+        guard input.offsets[index] - input.offsets[start] == g.source.count - 1 else { return nil }
+        let left = String(input.key[..<index].suffix(2))
+        let right = String(input.key[(index + 1)...].prefix(2))
+        let edit = Edit(source: String(from), target: String(to), left: left, right: right, isolated: false)
+        // 沿用原有合併器。只允許這個位置，第二遍必須自己辨出核准字。
+        guard input.key.indices.filter({ edit.matches(input.key, at: $0) }) == [index] else { return nil }
+        return Branch(id: g.id, sha256: g.sha256, exactSource: text, records: [edit])
     }
 
     /// 從左至右驗證每個不同的片段。只從第二遍擷取核准位置，保留第一遍的其他原文與標點。

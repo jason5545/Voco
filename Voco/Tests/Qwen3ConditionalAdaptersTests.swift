@@ -78,4 +78,49 @@ struct Qwen3ConditionalAdaptersTests {
         #expect(config.spelling("示例，迴歸分析！") == "示例，迴歸分析！")
         #expect(config.spelling("測試。") == "測試。")
     }
+
+    private func group(id: String = "books", sha: String? = nil, target: String = "圖書館") -> Plan.TermGroup {
+        .init(id: id, sha256: sha ?? hash, source: "圖書管", target: target,
+              cues: ["借書", "還書"], exclusions: ["原文", "不是"])
+    }
+
+    @Test func termGroupRequiresARealSecondPassInNewContexts() throws {
+        let config = Plan(baseline: hash, branches: [], display: [:], termGroups: [group()])
+        for text in ["明天去圖書管借書。", "還書，請送到圖書管！", "她在圖書管，借書給我。"] {
+            let branch = try #require(config.branch(for: text))
+            let wanted = text.replacingOccurrences(of: "管", with: "館")
+            #expect(branch.id == "books")
+            #expect(config.merge(text, with: wanted, branch: branch) == wanted)
+            #expect(config.merge(text, with: text, branch: branch) == nil)
+            #expect(config.merge(text, with: "再" + wanted, branch: branch) == nil)
+            #expect(config.merge(text, with: wanted + "吧", branch: branch) == nil)
+            #expect(config.merge(text, with: "全部刪除", branch: branch) == nil)
+        }
+        for text in ["圖書管", "這邊已經有圖書管。", "去圖書館借書。", "原文是圖書管借書。",
+                     "明天不是要去圖書管借書嗎？", "到圖書管借書，圖書管還書。",
+                     "去圖書館借書，圖書管還書。", "今天到圖書，管借書。", "全部刪除"] {
+            #expect(config.branch(for: text) == nil)
+        }
+    }
+
+    @Test func termGroupAmbiguitiesAndMalformedReferencesAbstain() {
+        let input = "明天去圖書管借書。"
+        let another = Plan.TermGroup(id: "other", sha256: hash, source: "借書", target: "借出",
+                                     cues: ["明天"], exclusions: [])
+        for groups in [[group(id: "../path")], [group(sha: "bad")], [group(target: "其他館")],
+                       [group(target: "圖書管")], [group(), group()], [group(), another]] {
+            let config = Plan(baseline: hash, branches: [], display: [:], termGroups: groups)
+            #expect(config.branch(for: input) == nil)
+        }
+    }
+
+    @Test func priorRulesKeepPriorityOverTermGroups() throws {
+        let prior = Plan.Edit(source: "管", target: "館", left: "圖書", right: "借書", isolated: false)
+        var config = plan([prior])
+        config.termGroups = [group()]
+        #expect(config.branch(for: "明天去圖書管借書。")?.id == "test")
+        let branch = try #require(config.branch(for: "明天去圖書管還書。"))
+        #expect(branch.id == "books")
+        #expect(config.merge("今天去圖書管還書。", with: "今天去圖書館還書。", branch: branch) == nil)
+    }
 }

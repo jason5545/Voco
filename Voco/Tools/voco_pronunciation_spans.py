@@ -170,20 +170,28 @@ class SpanIndex:
                                 continue
                             offer("attested",i,old,term,a,b,votes,refs("T:"+term),refs("O:"+old),refs("J:"+term+b))
                         continue
-                    if old in self.vocabulary or any(c in PROTECTED for c in old):
+                    if any(c in PROTECTED for c in old):
                         continue
-                    votes=[self.phrase(h,units,left,right,n) for h,units in zip(heads,phonetic)]
-                    if not all(votes) or len({v[0] for v in votes})!=1:
+                    in_vocab = old in self.vocabulary
+                    votes = [self.phrase(h, units, left, right, n) for h, units in zip(heads, phonetic)]
+                    if not all(votes) or len({v[0] for v in votes}) != 1:
                         continue
-                    new=votes[0][0]
-                    if not HAN.fullmatch(new) or any(c in PROTECTED for c in new) or sum(a!=b for a,b in zip(old,new))<2:
+                    new = votes[0][0]
+                    if not HAN.fullmatch(new) or any(c in PROTECTED for c in new) or sum(a != b for a, b in zip(old, new)) < 2:
                         continue
-                    if (all(self.phones.get(a)==self.phones.get(b) for a,b in zip(old,new))
-                            or not all(near(self.phones.get(a), self.phones.get(b)) for a,b in zip(old,new))):
+                    if (all(self.phones.get(a) == self.phones.get(b) for a, b in zip(old, new))
+                            or not all(near(self.phones.get(a), self.phones.get(b)) for a, b in zip(old, new))):
                         continue
-                    a,b=sorted([refs("L:"+left+new),refs("R:"+new+right)],key=len,reverse=True)
-                    if len(b)>=2:
-                        offer("phrase",i,old,new,left,right,votes,a,refs("O:"+old),b)
+                    if sum(v[3] for v in votes) < 1 or any(sum(v[4][j] for v in votes) < 2 for j in range(n)):
+                        continue
+                    clean_votes = [(v[0], v[1], v[2]) for v in votes]
+                    no = refs("O:" + old)
+                    a, b = sorted([refs("L:" + left + new), refs("R:" + new + right)], key=len, reverse=True)
+                    if in_vocab:
+                        if len(no) == 0 and len(b) >= 4:
+                            offer("phrase", i, old, new, left, right, clean_votes, a, no, b)
+                    elif len(b) >= 2:
+                        offer("phrase", i, old, new, left, right, clean_votes, a, no, b)
         return hits[0] if len(hits)==1 else None
 
     @staticmethod
@@ -220,18 +228,59 @@ class SpanIndex:
             return
         return c["text"][start+j],"/".join(x[0] for x in seq),[[x[1],x[2],peak if k==j else x[1]] for k,x in enumerate(seq)]
 
-    def phrase(self,h,units,left,right,n):
-        c=h["chars"]
-        slots=[k+1 for k in range(len(c["text"])-n-1) if c["text"][k]==left and c["text"][k+n+1]==right]
-        if len(slots)!=1:
+    def phrase(self, h, units, left, right, n):
+        c, p = h["chars"], h["phones"]
+        slots = [k + 1 for k in range(len(c["text"]) - n - 1) if c["text"][k] == left and c["text"][k + n + 1] == right]
+        if len(slots) != 1:
             return
-        i=slots[0]
-        word=c["text"][i:i+n]
-        times=[]
-        for j,ch in enumerate(word):
-            peak=c["peaks"][i+j]
-            matches=[(a,b,peak) for p,a,b in units if a<=peak<b and p==self.phones.get(ch)]
-            if len(matches)!=1 or times and not 0<=matches[0][0]-times[-1][1]<=6:
+        i = slots[0]
+        word = c["text"][i:i + n]
+        times, full_flags, exact_all = [], [], True
+        p_text, p_peaks = p["text"], p["peaks"]
+        for j, ch in enumerate(word):
+            target = self.phones.get(ch)
+            if not target:
                 return
-            times.append(matches[0])
-        return word,"/".join(self.phones[ch] for ch in word),times
+            peak = c["peaks"][i + j]
+            matches = [(a, b, peak) for ph, a, b in units if a <= peak < b and ph == target]
+            if len(matches) == 1:
+                slot = matches[0]
+                is_full = True
+            else:
+                exact_all = False
+                slot, is_full = self._raw_phone_slot(p_text, p_peaks, target, peak)
+                if slot is None:
+                    return
+            if times and not 0 <= slot[0] - times[-1][1] <= 6:
+                return
+            times.append(slot)
+            full_flags.append(is_full)
+        return word, "/".join(self.phones[ch] for ch in word), times, exact_all, full_flags
+
+    @staticmethod
+    def _raw_phone_slot(p_text, p_peaks, target, peak):
+        # 允許單路注音在詞內缺聲調（如 ㄌㄨㄛ 少 ˋ）或單音節只出聲母（如 ㄍ 少 ㄜˊ），仍要求幀位覆蓋字形尖峰。
+        hits = []
+        tlen = len(target)
+        pos = p_text.find(target)
+        while pos != -1:
+            end_idx = pos + tlen - 1
+            if end_idx + 1 < len(p_text) and p_text[end_idx + 1] in "ˉˊˇˋ˙" and p_peaks[end_idx + 1] - p_peaks[end_idx] <= 4:
+                end_idx += 1
+            a, b = p_peaks[pos], p_peaks[end_idx] + 1
+            if a <= peak < b and all(y - x <= 4 for x, y in zip(p_peaks[pos:end_idx + 1], p_peaks[pos + 1:end_idx + 1])):
+                hits.append((a, b, peak))
+            pos = p_text.find(target, pos + 1)
+        if len(hits) == 1:
+            return hits[0], True
+        init_hits = []
+        for idx, sym in enumerate(p_text):
+            if sym == target[0] and abs(p_peaks[idx] - peak) <= 1:
+                a = min(p_peaks[idx], peak)
+                nxt = p_peaks[idx + 1] if idx + 1 < len(p_peaks) else peak + 2
+                b = max(peak + 1, min(nxt, peak + 2))
+                if a <= peak < b <= 1600:
+                    init_hits.append((a, b, peak))
+        if len(init_hits) == 1:
+            return init_hits[0], False
+        return None, False
