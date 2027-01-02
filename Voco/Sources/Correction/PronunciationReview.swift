@@ -1,8 +1,9 @@
+import AppKit
 import CryptoKit
 import Foundation
 import SwiftData
 
-/// A review can only describe a single, unambiguous difference in an already delivered row.
+/// A review can only describe a single, unambiguous difference in a single dictation.
 /// The client never accepts a replacement sentence, a command or an executable path.
 struct PronunciationReview: Equatable, Sendable {
     let token: UUID
@@ -10,6 +11,10 @@ struct PronunciationReview: Equatable, Sendable {
     let snapshot: Snapshot
     let before: String
     let after: String
+
+    var suppressionID: String {
+        PronunciationMailbox.digest(Data((before + "\0" + after).utf8))
+    }
 
     var suggestion: String { snapshot.text.replacingOccurrences(of: before, with: after) }
 
@@ -28,16 +33,16 @@ struct PronunciationReview: Equatable, Sendable {
         let enhanced: String?
         let text: String
 
-        @MainActor func matches(_ transcription: Transcription) -> Bool {
+        @MainActor func matches(_ transcription: Transcription, delivered: Bool = true, expected: String? = nil) -> Bool {
             guard transcription.modelContext != nil, !transcription.isDeleted,
                   transcription.transcriptionStatus == TranscriptionStatus.completed.rawValue,
-                  transcription.id == row, transcription.pasteCommandPosted == true,
+                  transcription.id == row, delivered ? transcription.pasteCommandPosted == true : transcription.pasteCommandPosted == nil,
                   transcription.sourceTranscriptionID == nil,
                   let path = transcription.audioFileURL, let url = URL(string: path), url.isFileURL,
                   url.lastPathComponent == audio else { return false }
             return transcription.rawTranscript == first && transcription.normalizedTranscript == normalized
                 && transcription.selectedCandidate == selected && transcription.text == displayed
-                && transcription.enhancedText == enhanced && transcription.finalPastedText == text
+                && transcription.enhancedText == enhanced && transcription.finalPastedText == (expected ?? text)
         }
 
         var eligible: Bool {
@@ -56,6 +61,39 @@ struct PronunciationReview: Equatable, Sendable {
         }
     }
 
+    struct Support: Codable {
+        let left: String
+        let right: String
+        let days: Int
+        let opposingDays: Int
+        let frames: [[Int]]
+
+        func verifies(_ text: String, span: Range<String.Index>, evidence: String) -> Bool {
+            guard (3...100_000).contains(days), (0...1).contains(opposingDays), days >= 4 * opposingDays,
+                  !left.isEmpty, !right.isEmpty, (left + right).allSatisfy(\.isCJK),
+                  text[..<span.lowerBound].hasSuffix(left), text[span.upperBound...].hasPrefix(right),
+                  frames.count == 3, frames.allSatisfy({ pair in
+                      pair.count == 2 && (0...1600).contains(pair[0]) && (1...1600).contains(pair[1])
+                          && pair[0] < pair[1]
+                  }) else { return false }
+            let local = text[..<span.lowerBound].suffix(4) + text[span.upperBound...].prefix(3)
+            guard !local.contains(where: { "不沒無勿別莫非否未毋甭".contains($0) || $0.isWholeNumber && $0.isASCII }),
+                  !text.contains(where: { "「」『』“”\"".contains($0) }),
+                  !["錯字", "寫成", "聽成", "辨識成", "打成", "改成", "反例", "字面", "不要改", "原文", "意思是", "拼成"]
+                    .contains(where: text.contains) else { return false }
+            let overlap = frames.map { $0[1] }.min()! - frames.map { $0[0] }.max()!
+            let longest = frames.map { $0[1] - $0[0] }.max()!
+            guard overlap * 5 >= longest * 3 else { return false }
+            switch evidence {
+            case "anchored": return (3...4).contains(left.count) && right.count == 2
+            case "acoustic", "phonetic":
+                let word = left + text[span] + right
+                return (4...5).contains(word.count) && text.filter { $0.isLetter || $0.isNumber } == word
+            default: return false
+            }
+        }
+    }
+
     struct Reply: Codable {
         let version: Int
         let token: UUID
@@ -69,13 +107,15 @@ struct PronunciationReview: Equatable, Sendable {
         let before: String
         let after: String
         let offset: Int
+        let support: Support?
     }
 
-    static func verified(_ data: Data, for snapshot: Snapshot, token: UUID, requestSHA: String) -> Self? {
+    static func verified(_ data: Data, for snapshot: Snapshot, token: UUID, requestSHA: String, beforePaste: Bool = false) -> Self? {
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data),
               let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              fields.count == 12, reply.version == 1, reply.token == token, reply.requestSHA == requestSHA,
-              reply.reviewOnly, !reply.trainable, !reply.autoApply, !reply.execute,
+              fields.count == (beforePaste ? 13 : 12), reply.version == (beforePaste ? 2 : 1),
+              reply.token == token, reply.requestSHA == requestSHA,
+              reply.reviewOnly != beforePaste, !reply.trainable, reply.autoApply == beforePaste, !reply.execute,
               ["acoustic", "phonetic", "syllables", "anchored"].contains(reply.evidence), reply.agreeingHeads == 3,
               snapshot.eligible else { return nil }
         let old = reply.before, new = reply.after, text = snapshot.text
@@ -85,7 +125,14 @@ struct PronunciationReview: Equatable, Sendable {
               let range = text.range(of: old),
               text.range(of: old, options: .backwards) == range,
               text[..<range.lowerBound].count == reply.offset else { return nil }
-        if reply.evidence == "anchored" {
+        if beforePaste {
+            guard old.count == 1, let support = reply.support,
+                  (fields["support"] as? [String: Any])?.count == 5,
+                  support.verifies(text, span: range, evidence: reply.evidence),
+                  snapshot.enhanced == nil, snapshot.first == snapshot.source,
+                  snapshot.selected == snapshot.displayed, snapshot.normalized == snapshot.displayed,
+                  !text.contains(where: { $0.isNewline || $0.isASCII && $0.isNumber }) else { return nil }
+        } else if reply.evidence == "anchored" {
             guard old.count == 1, reply.offset >= 3, text[range.upperBound...].prefix(2).filter(\.isCJK).count == 2 else { return nil }
         } else if reply.evidence != "syllables" && old.count < 2 {
             return nil
@@ -103,7 +150,7 @@ struct PronunciationReview: Equatable, Sendable {
 }
 
 /// Both directories are provisioned privately by the optional local listener. The app
-/// neither starts a helper nor passes it a URL. All I/O happens after delivery.
+/// neither starts a helper nor passes it a URL. A short-lived probe is independent of the post-delivery review.
 struct PronunciationMailbox: Sendable {
     let root: URL
     let recordings: URL
@@ -126,14 +173,14 @@ struct PronunciationMailbox: Sendable {
     }
 
     private struct Request: Encodable {
-        let version = 1
+        let version: Int
         let token: UUID
         let created = Date().timeIntervalSince1970
         let wavSHA: String
         let snapshot: PronunciationReview.Snapshot
     }
 
-    private static func digest(_ data: Data) -> String {
+    static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -151,17 +198,20 @@ struct PronunciationMailbox: Sendable {
     }
 
     @concurrent
-    func review(_ snapshot: PronunciationReview.Snapshot, token: UUID) async throws -> PronunciationReview? {
+    func review(_ snapshot: PronunciationReview.Snapshot, token: UUID,
+                pasteDeadline: ContinuousClock.Instant? = nil) async throws -> PronunciationReview? {
+        let beforePaste = pasteDeadline != nil
+        let deadline = pasteDeadline ?? (ContinuousClock.now + timeout)
         guard installed else { throw CocoaError(.fileNoSuchFile) }
         guard snapshot.eligible, snapshot.audio.hasSuffix(".wav"),
               let id = UUID(uuidString: String(snapshot.audio.dropLast(4))),
               snapshot.audio == id.uuidString + ".wav" else { return nil }
         let audio = recordings.appendingPathComponent(snapshot.audio)
         let wavSHA = Self.digest(try read(audio, limit: 2_000_000))
-        let payload = try JSONEncoder().encode(Request(token: token, wavSHA: wavSHA, snapshot: snapshot))
-        let request = queue.appendingPathComponent(token.uuidString + ".request")
+        let payload = try JSONEncoder().encode(Request(version: beforePaste ? 2 : 1, token: token, wavSHA: wavSHA, snapshot: snapshot))
+        let request = queue.appendingPathComponent(token.uuidString + (beforePaste ? ".probe" : ".request"))
         let answer = replies.appendingPathComponent(token.uuidString + ".answer")
-        let deadline = ContinuousClock.now + timeout
+        guard ContinuousClock.now < deadline else { return nil }
         try Task.checkCancellation()
         try payload.write(to: request, options: .atomic)
         defer {
@@ -174,12 +224,12 @@ struct PronunciationMailbox: Sendable {
                 let data = try read(answer, limit: 4096)
                 if data == Data("null".utf8) { return nil }
                 guard let result = PronunciationReview.verified(data, for: snapshot, token: token,
-                                                                requestSHA: Self.digest(payload)),
+                                                                requestSHA: Self.digest(payload), beforePaste: beforePaste),
                       Self.digest(try read(audio, limit: 2_000_000)) == wavSHA,
                       ContinuousClock.now < deadline else { throw CocoaError(.fileReadCorruptFile) }
                 return result
             }
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(until: min(deadline, .now + .milliseconds(beforePaste ? 3 : 100)), clock: .continuous)
         }
         throw CocoaError(.fileReadUnknown)
     }
@@ -189,6 +239,20 @@ struct PronunciationMailbox: Sendable {
         guard installed else { throw CocoaError(.fileWriteUnknown) }
         let event = ["token": review.token.uuidString, "requestSHA": review.requestSHA, "decision": decision.rawValue]
         try JSONEncoder().encode(event).write(to: queue.appendingPathComponent(review.token.uuidString + ".decision"),
+                                             options: .atomic)
+    }
+
+    @concurrent
+    func warm() async {
+        guard installed, !Task.isCancelled else { return }
+        try? Data().write(to: queue.appendingPathComponent(UUID().uuidString + ".warm"), options: .atomic)
+    }
+
+    @concurrent
+    func posted(_ review: PronunciationReview, text: String) async throws {
+        guard installed else { throw CocoaError(.fileWriteUnknown) }
+        let event = ["token": review.token.uuidString, "requestSHA": review.requestSHA, "delivered": text]
+        try JSONEncoder().encode(event).write(to: queue.appendingPathComponent(review.token.uuidString + ".posted"),
                                              options: .atomic)
     }
 
@@ -203,12 +267,23 @@ final class PronunciationReviews: ObservableObject {
     )
 
     static let key = "VocoPronunciationReviewEnabled"
+    static let automaticKey = "VocoAutomaticPronunciationCorrection"
+    private static let blockedKey = "VocoBlockedPronunciationCorrections"
+    private var generation = UUID()
+    private var warming: Task<Void, Never>?
     private let mailbox: PronunciationMailbox
     private let defaults: UserDefaults
     private var pending = [UUID: Task<Void, Never>]()
     private var order = [UUID]()
     @Published private(set) var suggestions = [UUID: PronunciationReview]()
     @Published private(set) var unavailable = false
+    @Published private(set) var applied = [UUID: PronunciationReview]()
+    @Published var automatic: Bool {
+        didSet {
+            defaults.set(automatic, forKey: Self.automaticKey)
+            updateWarmup()
+        }
+    }
     @Published var enabled: Bool {
         didSet {
             defaults.set(enabled, forKey: Self.key)
@@ -217,7 +292,9 @@ final class PronunciationReviews: ObservableObject {
                 pending.removeAll()
                 suggestions.removeAll()
                 order.removeAll()
+                applied.removeAll()
             }
+            updateWarmup()
             unavailable = enabled && !mailbox.installed
         }
     }
@@ -225,8 +302,88 @@ final class PronunciationReviews: ObservableObject {
     init(mailbox: PronunciationMailbox, defaults: UserDefaults) {
         self.mailbox = mailbox
         self.defaults = defaults
+        self.automatic = defaults.bool(forKey: Self.automaticKey)
         self.enabled = defaults.bool(forKey: Self.key)
         self.unavailable = enabled && !mailbox.installed
+    }
+
+    func updateWarmup() {
+        generation = UUID()
+        warming?.cancel()
+        guard enabled, automatic, !VoiceInkApp.isRunningTests else { return }
+        warming = Task(priority: .utility) { [mailbox] in
+            while !Task.isCancelled {
+                await mailbox.warm()
+                try? await Task.sleep(for: .seconds(300))
+            }
+        }
+    }
+
+    struct PendingCorrection {
+        let review: PronunciationReview
+        let target: pid_t
+        let generation: UUID
+        let deadline: ContinuousClock.Instant
+    }
+
+    func prepare(_ snapshot: PronunciationReview.Snapshot, for row: Transcription, target: pid_t?) async -> PendingCorrection? {
+        guard enabled, automatic, let target, NSWorkspace.shared.frontmostApplication?.processIdentifier == target,
+              snapshot.matches(row, delivered: false), mailbox.owns(row.audioFileURL, name: snapshot.audio),
+              snapshot.eligible, snapshot.enhanced == nil, snapshot.first == snapshot.source else { return nil }
+        let current = generation
+        let deadline = ContinuousClock.now + .milliseconds(180)
+        guard let review = try? await mailbox.review(snapshot, token: UUID(), pasteDeadline: deadline),
+              !Task.isCancelled, current == generation, ContinuousClock.now < deadline else { return nil }
+        return PendingCorrection(review: review, target: target, generation: current, deadline: deadline)
+    }
+
+    func replacement(_ request: PendingCorrection, for row: Transcription, original: String) -> String? {
+        let review = request.review
+        guard enabled, automatic, request.generation == generation, !Task.isCancelled,
+              request.target == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              original == review.snapshot.text, review.snapshot.matches(row, delivered: false),
+              mailbox.owns(row.audioFileURL, name: review.snapshot.audio),
+              !(defaults.stringArray(forKey: Self.blockedKey) ?? []).contains(review.suppressionID),
+              ContinuousClock.now < request.deadline else { return nil }
+        return review.suggestion
+    }
+
+    private func remember(_ id: UUID) {
+        if order.count >= 100 {
+            let oldest = order.removeFirst()
+            suggestions[oldest] = nil
+            applied[oldest] = nil
+        }
+        order.append(id)
+    }
+
+    func recordIfPosted(_ request: PendingCorrection, row: Transcription) -> Bool {
+        let review = request.review
+        guard enabled, let text = row.finalPastedText, text == review.suggestion || text == review.suggestion + " ",
+              review.snapshot.matches(row, expected: text) else { return false }
+        remember(row.id)
+        applied[row.id] = review
+        Task(priority: .utility) { [mailbox] in
+            do { try await mailbox.posted(review, text: text) }
+            catch { unavailable = enabled }
+        }
+        return true
+    }
+
+    func appliedReview(for row: Transcription) -> PronunciationReview? {
+        guard enabled, let review = applied[row.id], let text = row.finalPastedText,
+              text == review.suggestion || text == review.suggestion + " ",
+              review.snapshot.matches(row, expected: text) else { return nil }
+        return review
+    }
+
+    func reject(_ review: PronunciationReview, row: Transcription) {
+        guard appliedReview(for: row) == review else { return }
+        var blocked = Set(defaults.stringArray(forKey: Self.blockedKey) ?? [])
+        blocked.insert(review.suppressionID)
+        defaults.set(blocked.sorted(), forKey: Self.blockedKey)
+        applied[row.id] = nil
+        order.removeAll { $0 == row.id }
     }
 
     func submit(_ snapshot: PronunciationReview.Snapshot, for row: Transcription) {
@@ -242,8 +399,7 @@ final class PronunciationReviews: ObservableObject {
                       mailbox.owns(row.audioFileURL, name: snapshot.audio) else { return }
                 unavailable = false
                 guard let result else { return }
-                if order.count >= 100 { suggestions.removeValue(forKey: order.removeFirst()) }
-                order.append(id)
+                remember(id)
                 suggestions[id] = result
             } catch {
                 if !Task.isCancelled { self?.unavailable = true }

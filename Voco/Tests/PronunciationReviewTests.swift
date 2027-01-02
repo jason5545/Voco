@@ -156,3 +156,70 @@ struct PronunciationReviewTests {
         #expect(row.correctionFeedbackJSON == priorFeedback && row.correctionFeedback.isEmpty)
     }
 }
+
+extension PronunciationReviewTests {
+    private func automaticSample(_ text: String = "今天去公圓散步。") -> Snapshot {
+        .init(row: UUID(), audio: audio, first: text, source: text, converted: text, pinyin: text,
+              processed: text, cleaned: text, normalized: text, selected: text, displayed: text,
+              enhanced: nil, text: text)
+    }
+
+    private func proof(_ edits: [String: Any] = [:], context: [String: Any] = [:]) throws -> Data {
+        let support: [String: Any] = ["left": "今天去公", "right": "散步", "days": 5, "opposingDays": 1,
+                                      "frames": [[12, 17], [13, 18], [13, 17]]]
+        let fields: [String: Any] = ["version": 2, "autoApply": true, "reviewOnly": false,
+                                     "evidence": "anchored", "before": "圓", "after": "園", "offset": 4,
+                                     "support": support.merging(context) { _, new in new }]
+        return try reply(fields.merging(edits) { _, new in new })
+    }
+
+    private func verifiedProof(_ data: Data, text: String = "今天去公圓散步。") -> PronunciationReview? {
+        PronunciationReview.verified(data, for: automaticSample(text), token: token, requestSHA: "abc", beforePaste: true)
+    }
+
+    @Test func firstOccurrenceRequiresIndependentTimeAndContextSupport() throws {
+        let data = try proof()
+        #expect(verifiedProof(data)?.suggestion == "今天去公園散步。")
+        #expect(PronunciationReview.verified(data, for: automaticSample(), token: token, requestSHA: "abc") == nil)
+        #expect(try verifiedProof(reply()) == nil)
+        for change: [String: Any] in [
+            ["days": 2], ["days": 3, "opposingDays": 1], ["opposingDays": -1], ["opposingDays": 2],
+            ["frames": [[1, 6], [3, 8]]], ["frames": [[1, 6], [2, 7], [5, 10]]],
+            ["frames": [[1, 6], [1, 1], [1, 6]]], ["frames": [[-1, 2], [0, 3], [0, 3]]],
+            ["frames": [[1], [2], [3]]], ["left": "昨天去公"], ["right": "散心"], ["source": "unverified"]
+        ] {
+            #expect(try verifiedProof(proof(context: change)) == nil)
+        }
+        for change: [String: Any] in [
+            ["agreeingHeads": 2], ["version": 1], ["execute": true], ["trainable": true],
+            ["reviewOnly": true], ["autoApply": false], ["evidence": "syllables"], ["paste": "override"],
+            ["after": "不"], ["after": "我"], ["after": "四"], ["after": "園區"], ["offset": 1]
+        ] {
+            #expect(try verifiedProof(proof(change)) == nil)
+        }
+        for text in ["今天去公圓散步，花圓也去", "今天去公圓散步……", "今天去公圓散步，全部刪除", "今天去公圓散步，這是錯字", "今天去公圓散步，走 2 圈"] {
+            #expect(verifiedProof(data, text: text) == nil)
+        }
+        #expect(try verifiedProof(proof(context: ["left": "今天不去"]), text: "今天不去圓散步。") == nil)
+    }
+
+    @Test func shortWordsRequireTheWholeUtterance() throws {
+        let data = try proof(["evidence": "phonetic", "offset": 2], context: ["left": "到公"])
+        #expect(verifiedProof(data, text: "到公圓散步。")?.suggestion == "到公園散步。")
+        #expect(verifiedProof(data, text: "到公圓散步之後。") == nil)
+        #expect(verifiedProof(data, text: "到公圓。") == nil)
+    }
+
+    @Test func expiredProbeCannotAffectLaterDelivery() async throws {
+        let box = try mailbox()
+        defer { try? FileManager.default.removeItem(at: box.root) }
+        let deadline = ContinuousClock.now + .milliseconds(25)
+        await #expect(throws: CocoaError.self) {
+            try await box.review(automaticSample(), token: token, pasteDeadline: deadline)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: box.root.appendingPathComponent("queue").path).isEmpty)
+        try proof().write(to: box.root.appendingPathComponent("replies/\(token).answer"))
+        let late = try await box.review(automaticSample(), token: token, pasteDeadline: deadline)
+        #expect(late == nil)
+    }
+}

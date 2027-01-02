@@ -358,6 +358,18 @@ class TranscriptionPipeline {
             capturedAppPID: capturedAppPID
         )
 
+        var correction: PronunciationReviews.PendingCorrection?
+        if !isEphemeral, !assistant.isFollowUp, resolvedOutput.outputMode == .paste,
+           !sendAfterPaste, !resolvedOutput.autoSendKey.isEnabled, !shouldCancel(), !Task.isCancelled {
+            correction = await vocoProcessor.prepareCorrection(
+                transcription, audioURL: audioURL, target: capturedAppPID
+            )
+        }
+        if shouldCancel() || Task.isCancelled {
+            await finishCanceledTranscription()
+            return
+        }
+
         let targetApp = await delivery.deliver(
             TranscriptionDelivery.Request(
                 transcription: transcription,
@@ -367,6 +379,7 @@ class TranscriptionPipeline {
                 responseError: responseError,
                 isAssistantFollowUp: assistant.isFollowUp,
                 sendAfterPaste: sendAfterPaste,
+                pronunciationCorrection: correction,
                 isEphemeral: isEphemeral,
                 refreshPrivacy: {
                     await refreshPrivacy()
@@ -385,7 +398,7 @@ class TranscriptionPipeline {
         saveTranscriptionAndPostCompletion(targetApp: targetApp)
         if shouldCommitEvidence, !isEphemeral, !shouldCancel(), !Task.isCancelled,
            resolvedOutput.outputMode == .paste, !assistant.isFollowUp {
-            vocoProcessor.reviewDelivered(transcription, audioURL: audioURL)
+            vocoProcessor.reviewDelivered(transcription, audioURL: audioURL, correction: correction)
         }
         }
     }

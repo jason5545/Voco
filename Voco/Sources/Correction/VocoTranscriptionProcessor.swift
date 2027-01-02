@@ -230,17 +230,28 @@ final class VocoTranscriptionProcessor {
         )
     }
 
-    /// Called only after normal paste and a successful save. No return path to delivery.
-    func reviewDelivered(_ row: Transcription, audioURL: URL) {
+    private func snapshot(_ row: Transcription, audioURL: URL) -> PronunciationReview.Snapshot? {
         guard !isEphemeral, let stages = reviewStages, let first = shadowRawASRText,
               let converted = shadowPostProcessingTrace.afterOpenCC,
-              let text = row.finalPastedText, row.pasteCommandPosted == true else { return }
-        PronunciationReviews.shared.submit(.init(
+              let text = row.finalPastedText else { return nil }
+        return .init(
             row: row.id, audio: audioURL.lastPathComponent, first: first, source: stages.source,
             converted: converted, pinyin: shadowPostProcessingTrace.afterPinyinCorrector,
             processed: stages.processed, cleaned: stages.cleaned, normalized: row.normalizedTranscript,
             selected: row.selectedCandidate, displayed: row.text, enhanced: row.enhancedText, text: text
-        ), for: row)
+        )
+    }
+
+    func prepareCorrection(_ row: Transcription, audioURL: URL, target: pid_t?) async -> PronunciationReviews.PendingCorrection? {
+        guard let input = snapshot(row, audioURL: audioURL) else { return nil }
+        return await PronunciationReviews.shared.prepare(input, for: row, target: target)
+    }
+
+    func reviewDelivered(_ row: Transcription, audioURL: URL, correction: PronunciationReviews.PendingCorrection?) {
+        guard row.pasteCommandPosted == true, let input = snapshot(row, audioURL: audioURL) else { return }
+        let reviews = PronunciationReviews.shared
+        if let correction, reviews.recordIfPosted(correction, row: row) { return }
+        reviews.submit(input, for: row)
     }
 
     func postEnhancement(

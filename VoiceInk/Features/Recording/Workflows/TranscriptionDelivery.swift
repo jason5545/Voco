@@ -28,6 +28,7 @@ final class TranscriptionDelivery {
         let responseError: String?
         let isAssistantFollowUp: Bool
         let sendAfterPaste: Bool
+        var pronunciationCorrection: PronunciationReviews.PendingCorrection? = nil
         var isEphemeral: Bool = false
         var refreshPrivacy: (@MainActor () async -> Bool)? = nil
     }
@@ -83,8 +84,16 @@ final class TranscriptionDelivery {
         if let text = request.text {
             let targetApp = Self.frontmostTargetApp()
             let sendKey = request.sendAfterPaste ? FinishAndSendSettings.selectedKey : request.output.autoSendKey
+            // Keep the original until the last privacy and target checks have passed.
+            var outputText = text
+            if request.output.outputMode == .paste, !sendKey.isEnabled, !request.sendAfterPaste,
+               let correction = request.pronunciationCorrection {
+                outputText = PronunciationReviews.shared.replacement(
+                    correction, for: request.transcription, original: text
+                ) ?? text
+            }
             await paste(
-                text,
+                outputText,
                 transcription: request.transcription,
                 output: request.output,
                 sendKey: sendKey,

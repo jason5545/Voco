@@ -2935,16 +2935,6 @@
         }
       }
     },
-    "After you dictate with Qwen3, a local listener checks saved recordings. Suggestions appear in History until you quit. Nothing is replaced automatically.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 Qwen3 口述後，本機會複聽已儲存的錄音。建議會留在歷史紀錄，直到結束 Voco，不會自動改字。"
-          }
-        }
-      }
-    },
     "Afternoon": {
       "localizations": {
         "zh-Hant": {
@@ -4077,6 +4067,26 @@
         }
       }
     },
+    "Automatically correct before pasting": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼出前自動修正"
+          }
+        }
+      }
+    },
+    "Automatically corrected": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自動修正"
+          }
+        }
+      }
+    },
     "Automatically delete audio recordings while keeping text transcripts intact.": {
       "localizations": {
         "zh-Hant": {
@@ -4417,6 +4427,16 @@
         }
       }
     },
+    "Before correction": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修正前"
+          }
+        }
+      }
+    },
     "Best day": {
       "localizations": {
         "zh-Hant": {
@@ -4749,6 +4769,16 @@
         }
       }
     },
+    "Change one character only when all three readings and prior usage agree. Otherwise keep the original.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三路發音比對都吻合，且過去有相同用法時，才會修正一個字。其餘保留原稿。"
+          }
+        }
+      }
+    },
     "Change scope to Any context": {
       "localizations": {
         "zh-Hant": {
@@ -4805,6 +4835,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "對話"
+          }
+        }
+      }
+    },
+    "Check Qwen3 dictation locally. Review suggestions and corrections in History until you quit.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本機複聽 Qwen3 口述。建議和修正可在歷史紀錄中查看，直到結束 Voco。"
           }
         }
       }
@@ -6073,6 +6113,16 @@
         }
       }
     },
+    "Copy original and stop this correction": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製原稿並停用這項修正"
+          }
+        }
+      }
+    },
     "Copy text": {
       "localizations": {
         "zh-Hant": {
@@ -6425,12 +6475,12 @@
         }
       }
     },
-    "Couldn’t copy the suggestion.": {
+    "Couldn’t copy the text.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法複製建議稿。"
+            "value": "無法複製文字。"
           }
         }
       }
@@ -13769,6 +13819,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "原始文字"
+          }
+        }
+      }
+    },
+    "Original copied. This correction is off.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已複製原稿並停用這項修正。"
           }
         }
       }

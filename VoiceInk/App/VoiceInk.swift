@@ -210,6 +210,7 @@ struct VoiceInkApp: App {
 
             VocoDictionaryRepairPlan.applyIfRequested(context: resolvedContainer.mainContext)
             VocoAutoApplyModelService.shared.startAutomaticWorkerSync()
+            PronunciationReviews.shared.updateWarmup()
         }
     }
 
