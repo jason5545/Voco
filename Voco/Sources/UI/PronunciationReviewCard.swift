@@ -19,7 +19,7 @@ struct PronunciationReviewSettings: View {
             Toggle(isOn: $reviews.automatic) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Automatically correct before pasting")
-                    Text("Change one character only when all three readings and prior usage agree. Otherwise keep the original.")
+                    Text("Correct one word at a time, including English terms, when pronunciation and past usage agree.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

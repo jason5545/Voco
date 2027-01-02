@@ -13826,16 +13826,6 @@
         }
       }
     },
-    "Change one character only when all three readings and prior usage agree. Otherwise keep the original.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "三路發音比對都吻合，且過去有相同用法時，才會修正一個字。其餘保留原稿。"
-          }
-        }
-      }
-    },
     "Change scope to Any context": {
       "localizations": {
         "zh-Hant": {
@@ -17283,6 +17273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ANE 上的 CoreML 編碼器加上 GPU 上的 MLX 解碼器。在維持準確度的同時把 GPU 讓給其他工作。"
+          }
+        }
+      }
+    },
+    "Correct one word at a time, including English terms, when pronunciation and past usage agree.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三路讀音和過去用法都吻合時，一次修正一處，包含中文詞組和夾在中文裡的英文詞。"
           }
         }
       }

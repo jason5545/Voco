@@ -223,3 +223,45 @@ extension PronunciationReviewTests {
         #expect(late == nil)
     }
 }
+
+extension PronunciationReviewTests {
+    @Test func mixedSpanRequiresSoundAndBoundaries() throws {
+        let text = "請看貝塔版本。"
+        let fields: [String: Any] = ["evidence": "mixed", "before": "貝塔", "after": " Beta ", "offset": 2]
+        let extra: [String: Any] = [
+            "left": "看", "right": "版本", "witnessDays": 2,
+            "forms": ["beta","beta","beto"], "sounds": ["beta","beta","beto"],
+            "units": [[[12,17,12]], [[13,18,13]], [[13,17,13]]]
+        ]
+        #expect(try verifiedProof(proof(fields, context: extra), text: text)?.suggestion == "請看 Beta 版本。")
+        for value in [" Beta!", " Beta", " Beta Gamma ", " B2 ", " BET "] {
+            #expect(try verifiedProof(proof(fields.merging(["after": value]) { _, n in n }, context: extra), text: text) == nil)
+        }
+        for bad: [String: Any] in [
+            ["witnessDays": 1], ["days": 2], ["forms": ["beta","beto","beto"]],
+            ["sounds": ["beta","beta","solo"]], ["units": [[[12,17,20]], [[13,18,13]], [[13,17,13]]]]
+        ] {
+            #expect(try verifiedProof(proof(fields, context: extra.merging(bad) { _, n in n }), text: text) == nil)
+        }
+    }
+
+    @Test func phraseMustAlignEverySyllableAndPreserveNumbers() throws {
+        let fields: [String: Any] = ["evidence":"phrase", "before":"絲期", "after":"司機", "offset":2]
+        let extra: [String: Any] = [
+            "left":"位", "right":"到了", "witnessDays": 3, "frames": Array(repeating: [12,21], count: 3),
+            "forms": Array(repeating: "司機", count: 3), "sounds": Array(repeating:"ㄙ/ㄐㄧ",count:3),
+            "units": Array(repeating: [[12,16,13],[17,21,18]], count:3)
+        ]
+        let text = "那位絲期到了"
+        #expect(try verifiedProof(proof(fields, context: extra.merging(["right":"到"]) { _, n in n }), text: text)?.suggestion == "那位司機到了")
+        for bad: [String: Any] in [
+            ["units": [[[12,16,13],[17,21,18]], [[12,16,13],[17,21,18]], [[12,13,12],[14,21,18]]]],
+            ["forms": ["司機","司機","絲期"]]
+        ] {
+            #expect(try verifiedProof(proof(fields, context: extra.merging(["right":"到"]) { _, n in n }.merging(bad) { _, n in n }), text: text) == nil)
+        }
+        let numbered: [String: Any] = ["evidence":"attested", "before":"二目", "after":"三木", "offset":2]
+        let numbers = extra.merging(["left":"這是","right":"的編號","forms":["木","木","木"]]) { _, n in n }
+        #expect(try verifiedProof(proof(numbered, context: numbers), text: "這是二目的編號") == nil)
+    }
+}

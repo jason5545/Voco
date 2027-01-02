@@ -67,6 +67,73 @@ struct PronunciationReview: Equatable, Sendable {
         let days: Int
         let opposingDays: Int
         let frames: [[Int]]
+        let forms: [String]?
+        let sounds: [String]?
+        let units: [[[Int]]]?
+        let witnessDays: Int?
+
+        /// 每個音節都要有三路同一時間的證據，不能只讓整個詞的首尾碰到。
+        func verifiesWord(_ old: String, _ new: String, kind: String, protected: String) -> Bool {
+            guard let forms, let sounds, let units, let witnessDays, forms.count == 3,
+                  sounds.count == 3, units.count == 3, days >= 4, (1...100_000).contains(witnessDays),
+                  (2...4).contains(old.count), old.allSatisfy({ $0.isCJK && $0.unicodeScalars.count == 1 })
+            else { return false }
+            let length = kind == "mixed" ? 1 : old.count
+            for (i, slots) in units.enumerated() {
+                guard slots.count == length, slots.allSatisfy({ u in
+                    u.count == 3 && u[0] >= 0 && u[0] <= u[2] && u[2] < u[1] && u[1] <= 1600
+                }), frames[i] == [slots[0][0], slots[length - 1][1]],
+                    zip(slots, slots.dropFirst()).allSatisfy({ (0...6).contains($1[0] - $0[1]) })
+                else { return false }
+            }
+            for j in 0..<length {
+                let starts = units.map { $0[j][0] }, ends = units.map { $0[j][1] }
+                guard (ends.min()! - starts.max()!) * 5 >= (ends.max()! - starts.min()!) * 3 else { return false }
+            }
+            if kind == "mixed" {
+                func latin(_ word: String) -> Bool {
+                    (2...16).contains(word.count) && word.allSatisfy { $0.isASCII && $0.isLetter }
+                }
+                let term = String(new.dropFirst().dropLast())
+                guard left.count == 1, right.count == 2, !old.contains(where: protected.contains),
+                      latin(term), new == " " + term + " ", (forms + sounds).allSatisfy(latin) else { return false }
+                let target = term.lowercased()
+                let exact = forms.indices.filter { forms[$0] == target && sounds[$0] == target }
+                guard exact.count >= 2 else { return false }
+                for i in forms.indices where !exact.contains(i) {
+                    guard witnessDays >= 2, forms[i].replacingOccurrences(of: "ck", with: "c") == sounds[i],
+                          sounds[i].count == target.count, zip(sounds[i], target).filter({ $0 != $1 }).count == 1
+                    else { return false }
+                }
+                return true
+            }
+            guard old.count == new.count, new.allSatisfy({ $0.isCJK && $0.unicodeScalars.count == 1 }),
+                  sounds.allSatisfy({ line in
+                      let parts = line.split(separator: "/", omittingEmptySubsequences: false)
+                      return parts.count == length && parts.allSatisfy {
+                          (1...3).contains($0.count) && $0.allSatisfy { ("ㄅ"..."ㄩ").contains($0) }
+                      }
+                  }) else { return false }
+            let changes = zip(old, new).filter { $0 != $1 }
+            guard changes.allSatisfy({ !protected.contains($0) && !protected.contains($1) }) else { return false }
+            if kind == "phrase" {
+                return left.count == 1 && right.count == 1 && witnessDays >= 2 && changes.count >= 2 &&
+                    !(old + new).contains(where: protected.contains) && forms.allSatisfy { $0 == new } &&
+                    Set(sounds).count == 1
+            }
+            let digits = "零〇兩一二三四五六七八九十百千萬億兆壹貳參肆伍陸柒捌玖拾佰仟半幾"
+            guard kind == "attested", left.count == 2, right.count == 3, changes.count == 1,
+                  old.contains(where: digits.contains),
+                  !(old + new).contains(where: { protected.contains($0) && !digits.contains($0) }),
+                  forms.allSatisfy({ $0.count == 1 && $0.first?.isCJK == true }),
+                  forms.filter({ $0 == String(changes[0].1) }).count >= 2,
+                  let changed = zip(old, new).enumerated().first(where: { $0.element.0 != $0.element.1 })?.offset
+            else { return false }
+            let phonemes = sounds.map { $0.split(separator: "/") }
+            return (0..<length).allSatisfy { i in
+                Set(phonemes.map { $0[i] }).count <= (i == changed ? 1 : 2)
+            }
+        }
 
         func verifies(_ text: String, span: Range<String.Index>, evidence: String) -> Bool {
             guard (3...100_000).contains(days), (0...1).contains(opposingDays), days >= 4 * opposingDays,
@@ -85,6 +152,7 @@ struct PronunciationReview: Equatable, Sendable {
             let longest = frames.map { $0[1] - $0[0] }.max()!
             guard overlap * 5 >= longest * 3 else { return false }
             switch evidence {
+            case "mixed", "attested", "phrase": return true
             case "anchored": return (3...4).contains(left.count) && right.count == 2
             case "acoustic", "phonetic":
                 let word = left + text[span] + right
@@ -113,22 +181,27 @@ struct PronunciationReview: Equatable, Sendable {
     static func verified(_ data: Data, for snapshot: Snapshot, token: UUID, requestSHA: String, beforePaste: Bool = false) -> Self? {
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data),
               let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              fields.count == (beforePaste ? 13 : 12), reply.version == (beforePaste ? 2 : 1),
+              fields.count == (beforePaste || reply.support != nil ? 13 : 12), reply.version == (beforePaste ? 2 : 1),
               reply.token == token, reply.requestSHA == requestSHA,
               reply.reviewOnly != beforePaste, !reply.trainable, reply.autoApply == beforePaste, !reply.execute,
-              ["acoustic", "phonetic", "syllables", "anchored"].contains(reply.evidence), reply.agreeingHeads == 3,
+              ["acoustic", "phonetic", "syllables", "anchored", "mixed", "attested", "phrase"].contains(reply.evidence), reply.agreeingHeads == 3,
               snapshot.eligible else { return nil }
         let old = reply.before, new = reply.after, text = snapshot.text
         let protected = "不沒\u{6CA1}無\u{65E0}勿別\u{522B}非莫否未毋甭休禁止免拒絕零〇兩\u{4E24}一二三四五六七八九十百千萬\u{4E07}億\u{4EBF}兆壹貳參肆伍陸柒捌玖拾佰仟半幾你妳他她它牠祂我您咱誰哪這那其們"
-        guard (1...8).contains(old.count), old.count == new.count, old != new,
-              (old + new).allSatisfy({ $0.isCJK && $0.unicodeScalars.count == 1 && !$0.isNumber && !protected.contains($0) }),
-              let range = text.range(of: old),
+        let word = ["mixed", "attested", "phrase"].contains(reply.evidence)
+        guard !old.isEmpty, old != new, let range = text.range(of: old),
               text.range(of: old, options: .backwards) == range,
               text[..<range.lowerBound].count == reply.offset else { return nil }
-        if beforePaste {
-            guard old.count == 1, let support = reply.support,
-                  (fields["support"] as? [String: Any])?.count == 5,
+        if !word {
+            guard (1...8).contains(old.count), old.count == new.count,
+                  (old + new).allSatisfy({ $0.isCJK && $0.unicodeScalars.count == 1 && !$0.isNumber && !protected.contains($0) }),
+                  beforePaste || reply.support == nil else { return nil }
+        }
+        if beforePaste || word {
+            guard let support = reply.support,
+                  (fields["support"] as? [String: Any])?.count == (word ? 9 : 5),
                   support.verifies(text, span: range, evidence: reply.evidence),
+                  word ? support.verifiesWord(old, new, kind: reply.evidence, protected: protected) : old.count == 1,
                   snapshot.enhanced == nil, snapshot.first == snapshot.source,
                   snapshot.selected == snapshot.displayed, snapshot.normalized == snapshot.displayed,
                   !text.contains(where: { $0.isNewline || $0.isASCII && $0.isNumber }) else { return nil }

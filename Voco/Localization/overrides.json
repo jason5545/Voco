@@ -4769,12 +4769,12 @@
         }
       }
     },
-    "Change one character only when all three readings and prior usage agree. Otherwise keep the original.": {
+    "Correct one word at a time, including English terms, when pronunciation and past usage agree.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "三路發音比對都吻合，且過去有相同用法時，才會修正一個字。其餘保留原稿。"
+            "value": "三路讀音和過去用法都吻合時，一次修正一處，包含中文詞組和夾在中文裡的英文詞。"
           }
         }
       }
